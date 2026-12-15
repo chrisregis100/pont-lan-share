@@ -28,10 +28,6 @@ on:
   push:
     tags:
       - "v*"
-    # Déclenchement temporaire pour relancer platforms=all après l'échec Kotlin.
-    # Retiré une fois ce run vert.
-    branches:
-      - cursor/desktop-mobile-installers-f4c9
 
 permissions:
   contents: write
