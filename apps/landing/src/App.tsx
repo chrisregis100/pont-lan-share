@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import downloads from "../downloads.json";
 import sprite from "./sprite.svg?raw";
 
@@ -386,15 +386,23 @@ function DownloadLink({
   className: string;
   children: ReactNode;
 }) {
+  const [isWaiting, setIsWaiting] = useState(false);
+  const hasStarted = useRef(false);
   const ready = presence === "ready" && file.filename.length > 0;
-  if (ready) {
-    return (
-      <a className={className} href={downloadUrl(file.filename)} download>
-        {children}
-      </a>
-    );
-  }
   const missing = presence === "missing" || file.filename.length === 0;
+
+  useEffect(() => {
+    if (!isWaiting || !ready || hasStarted.current) return;
+    hasStarted.current = true;
+    const anchor = document.createElement("a");
+    anchor.href = downloadUrl(file.filename);
+    anchor.download = "";
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    setIsWaiting(false);
+  }, [file.filename, isWaiting, ready]);
+
   if (missing) {
     return (
       <button type="button" className={className} disabled aria-disabled="true">
@@ -402,10 +410,26 @@ function DownloadLink({
       </button>
     );
   }
+  if (ready && !isWaiting) {
+    return (
+      <a className={className} href={downloadUrl(file.filename)} download>
+        {children}
+      </a>
+    );
+  }
+  const handleClick = () => setIsWaiting(true);
   return (
-    <span className={className} aria-busy="true" aria-disabled="true">
+    <button
+      type="button"
+      className={isWaiting ? `${className} is-pending` : className}
+      aria-busy={isWaiting}
+      onClick={handleClick}
+    >
       {children}
-    </span>
+      <span className="visually-hidden" aria-live="polite">
+        {isWaiting ? "Vérification du fichier…" : ""}
+      </span>
+    </button>
   );
 }
 
@@ -441,6 +465,7 @@ function PlatformRow({
 
 function platformIsOn(os: Os | null, presence: Partial<Record<Os, Presence>>): boolean {
   if (!os) return false;
+  if (os === "windows") return presence.windows !== "missing";
   return presence[os] === "ready";
 }
 
