@@ -310,6 +310,8 @@ pub fn is_virtual_adapter(name: &str) -> bool {
         "tunnel",
         "virtual",
         "bridge",
+        "tap-win",
+        "wintun",
     ];
     if CONTAINS.iter().any(|needle| lower.contains(needle)) {
         return true;
@@ -322,6 +324,7 @@ pub fn is_virtual_adapter(name: &str) -> bool {
                 rest.chars().next().is_some_and(|character| character.is_ascii_digit())
             })
     }) || lower.contains("br-")
+        || lower.starts_with("tap-")
 }
 
 fn wifi_penalty(name: &str) -> u16 {
@@ -557,8 +560,27 @@ mod tests {
         assert!(is_virtual_adapter("utun3"));
         assert!(is_virtual_adapter("wg0"));
         assert!(is_virtual_adapter("br-7ac1"));
+        assert!(is_virtual_adapter("TAP-Windows Adapter V9"));
+        assert!(is_virtual_adapter("TAP-Win32 Adapter V9"));
         assert!(!is_virtual_adapter("Ethernet"));
         assert!(!is_virtual_adapter("en0"));
         assert!(!is_virtual_adapter("wlp3s0"));
+    }
+
+    #[test]
+    fn openvpn_tap_adapter_loses_to_ethernet() {
+        let interfaces = vec![
+            LanInterface {
+                name: "TAP-Windows Adapter V9".into(),
+                ip: Ipv4Addr::new(10, 8, 0, 2),
+            },
+            LanInterface {
+                name: "Ethernet".into(),
+                ip: Ipv4Addr::new(10, 0, 0, 15),
+            },
+        ];
+        let choice = select_lan_ipv4_from(&interfaces).unwrap();
+        assert_eq!(choice.name, "Ethernet");
+        assert!(!choice.virtual_adapter);
     }
 }

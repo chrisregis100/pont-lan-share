@@ -11,13 +11,13 @@ function Remove-PontRule([string]$Name) {
     netsh advfirewall firewall delete rule name="$Name" | Out-Null
 }
 
-Remove-PontRule "Pont programme"
 Remove-PontRule "Pont (HTTPS local)"
 Remove-PontRule "Pont (découverte UDP)"
-Remove-PontRule "Pont UDP $Port"
+Remove-PontRule "Pont UDP 53317"
 Remove-PontRule "Pont TCP $Port"
 
 if ($Exe -ne "") {
+    Remove-PontRule "Pont programme"
     netsh advfirewall firewall add rule name="Pont programme" dir=in action=allow program="$Exe" enable=yes profile=any
 }
 

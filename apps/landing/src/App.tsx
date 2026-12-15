@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import downloads from "../downloads.json";
 
-type Os = "windows" | "macos" | "linux";
+type Os = "windows" | "macos-arm64" | "macos-x64" | "linux";
 type Visitor = Os | "other";
 type Presence = "checking" | "ready" | "missing";
 
@@ -64,7 +64,7 @@ const FAQ = [
 export function App() {
   const visitor = useVisitorOs();
   const presence = usePresence();
-  const primary = visitor === "macos" || visitor === "linux" ? visitor : "windows";
+  const primary: Os = visitor === "other" ? "windows" : visitor;
   const secondary = FILES.filter((file) => file.os !== primary);
 
   return (
@@ -93,7 +93,7 @@ export function App() {
               </p>
               <div className="mt-8 flex flex-col items-stretch gap-3 sm:items-start">
                 <DownloadButton file={fileFor(primary)} presence={presence[primary] ?? "checking"} prominent />
-                <div className="flex flex-col gap-2 sm:flex-row">
+                <div className="flex flex-col flex-wrap gap-2 sm:flex-row">
                   {secondary.map((file) => (
                     <DownloadButton key={file.os} file={file} presence={presence[file.os] ?? "checking"} prominent={false} />
                   ))}
@@ -248,21 +248,44 @@ function downloadUrl(filename: string): string {
   return `/downloads/${filename.split("/").map((part) => encodeURIComponent(part)).join("/")}`;
 }
 
+type NavigatorWithUAData = Navigator & {
+  userAgentData?: {
+    platform?: string;
+    getHighEntropyValues?: (hints: string[]) => Promise<{ architecture?: string }>;
+  };
+};
+
 function useVisitorOs(): Visitor {
   const [visitor, setVisitor] = useState<Visitor>("windows");
   useEffect(() => {
-    setVisitor(detectOs());
+    let cancelled = false;
+    const detected = detectOs();
+    setVisitor(detected);
+    if (detected === "macos-arm64") {
+      const nav = navigator as NavigatorWithUAData;
+      nav.userAgentData
+        ?.getHighEntropyValues?.(["architecture"])
+        .then(({ architecture }) => {
+          if (!cancelled && architecture && /^x86/i.test(architecture)) {
+            setVisitor("macos-x64");
+          }
+        })
+        .catch(() => {});
+    }
+    return () => {
+      cancelled = true;
+    };
   }, []);
   return visitor;
 }
 
 function detectOs(): Visitor {
-  const nav = navigator as Navigator & { userAgentData?: { platform?: string } };
+  const nav = navigator as NavigatorWithUAData;
   const ua = navigator.userAgent || "";
   if (/Android|iPhone|iPad|iPod/i.test(ua)) return "other";
   const platform = `${navigator.platform || ""} ${nav.userAgentData?.platform || ""} ${ua}`;
   if (/Win/i.test(platform)) return "windows";
-  if (/Mac/i.test(platform)) return "macos";
+  if (/Mac/i.test(platform)) return "macos-arm64";
   if (/Linux/i.test(platform)) return "linux";
   return "other";
 }

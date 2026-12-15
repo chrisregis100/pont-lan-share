@@ -8,10 +8,16 @@
       "detail": "Installateur 64 bits"
     },
     {
-      "os": "macos",
+      "os": "macos-arm64",
       "filename": "Pont_0.1.0_aarch64.dmg",
-      "label": "macOS",
+      "label": "macOS (Apple Silicon)",
       "detail": "Apple Silicon"
+    },
+    {
+      "os": "macos-x64",
+      "filename": "Pont_0.1.0_x64.dmg",
+      "label": "macOS (Intel)",
+      "detail": "Intel 64 bits"
     },
     {
       "os": "linux",
