@@ -1,5 +1,7 @@
-import { useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import downloads from "../downloads.json";
+import { FAQ } from "./faq";
+import { CONTRIBUTING_URL, ISSUES_URL, LICENSE_URL, REPO_API, REPO_URL, formatStarCount, readStarCount } from "./links";
 import sprite from "./sprite.svg?raw";
 
 type Os = "windows" | "macos" | "linux" | "android";
@@ -40,6 +42,7 @@ export function App() {
   const extras = useExtraPresence();
   const visitor = useVisitorOs();
   const primary = fileFor(visitor);
+  const starCount = useStarCount();
   const shotRef = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
@@ -65,8 +68,14 @@ export function App() {
         <nav className="nav-links" aria-label="Sections">
           <a href="#fonctionnalites">Fonctionnalités</a>
           <a href="#comment">Comment ça marche</a>
+          <a href="#securite">Sécurité</a>
+          <a href="#open-source">Open source</a>
+          <a href="#faq">FAQ</a>
         </nav>
-        <a className="btn btn-primary btn-sm" href="#telecharger">Télécharger</a>
+        <div className="nav-actions">
+          <GithubStarLink count={starCount} variant="nav" />
+          <a className="btn btn-primary btn-sm" href="#telecharger">Télécharger</a>
+        </div>
       </header>
 
       <main>
@@ -117,6 +126,14 @@ export function App() {
               <p>Sans compte, sans pub, sans abonnement. Le code est sous licence&nbsp;MIT.</p>
             </article>
           </div>
+        </section>
+
+        <section id="pas-pont" className="section wrap" aria-labelledby="not-title">
+          <div className="section-head">
+            <h2 id="not-title">Ce que Pont n’est pas</h2>
+            <p>Court, pour que ce soit clair.</p>
+          </div>
+          <FactList items={NOT_PONT} />
         </section>
 
         <section id="comment" className="section wrap" aria-labelledby="steps-title">
@@ -194,6 +211,14 @@ export function App() {
           </ol>
         </section>
 
+        <section id="securite" className="section wrap" aria-labelledby="security-title">
+          <div className="section-head">
+            <h2 id="security-title">Sécurité et confidentialité</h2>
+            <p>Tes fichiers restent sur ton réseau. Voici ce que le code fait vraiment.</p>
+          </div>
+          <FactList items={SECURITY} />
+        </section>
+
         <section id="telecharger" className="download wrap" aria-labelledby="download-title">
           <div className="dl-panel">
             <div>
@@ -235,6 +260,9 @@ export function App() {
             </ul>
           </div>
         </section>
+
+        <OpenSource starCount={starCount} />
+        <Faq />
       </main>
 
       <footer className="footer">
@@ -243,7 +271,8 @@ export function App() {
             <Wordmark />
           </a>
           <div className="footer-links">
-            <span>Licence MIT</span>
+            <a href={LICENSE_URL} target="_blank" rel="noopener noreferrer">Licence MIT</a>
+            <a href={CONTRIBUTING_URL} target="_blank" rel="noopener noreferrer">Contribuer</a>
             <span>Conçu par <a href="https://regiskiki.me" rel="author">Régis KIKI<Glyph id="i-external" /></a></span>
           </div>
         </div>
@@ -578,6 +607,216 @@ function responseIsInstaller(response: Response): boolean {
   const lengthHeader = response.headers.get("content-length");
   if (lengthHeader && Number(lengthHeader) < 50_000) return false;
   return true;
+}
+
+const NOT_PONT = [
+  { title: "Pas un cloud.", text: "Tes fichiers ne sont pas envoyés sur un serveur." },
+  { title: "Pas de compte.", text: "Rien à créer, rien à retenir." },
+  { title: "Pas de pub.", text: "L’écran sert à envoyer et à recevoir." },
+  { title: "Pas de tracking.", text: "Aucun analytics, aucune télémétrie." },
+  { title: "Pas d’abonnement.", text: "Gratuit, licence MIT." },
+  { title: "Pas besoin d’internet.", text: "Le même Wi‑Fi suffit." },
+] as const;
+
+const SECURITY = [
+  {
+    title: "Rien n’est collecté.",
+    text: "Aucune télémétrie, aucun analytics, aucun compte. L’historique et les réglages restent sur l’appareil.",
+  },
+  {
+    title: "D’appareil à appareil.",
+    text: "Pas de serveur Pont. Le fichier va directement de celui qui envoie à celui qui reçoit, sur le réseau local.",
+  },
+  {
+    title: "HTTPS, certificat auto-signé.",
+    text: "Entre deux applications, le transfert est chiffré en HTTPS. Chaque appareil crée son certificat au premier lancement, et Pont épingle son empreinte. Le receveur vérifie aussi la taille et l’empreinte SHA\u2011256 du fichier.",
+  },
+  {
+    title: "Un code à 4\u00A0caractères.",
+    text: "Ce sont les 4\u00A0premiers caractères de l’empreinte du certificat. Il s’affiche des deux côtés\u202F: s’il est le même, c’est le bon appareil.",
+  },
+  {
+    title: "Page navigateur en HTTP.",
+    text: "Un navigateur refuserait le certificat auto-signé. La page est donc en HTTP, uniquement sur ton réseau local, avec un jeton de 8\u00A0caractères dans l’adresse.",
+  },
+  {
+    title: "Code public.",
+    text: "Licence MIT, dépôt sur GitHub. Tu peux lire ce que Pont fait.",
+  },
+] as const;
+
+function FactList({ items }: { items: readonly { title: string; text: string }[] }) {
+  return (
+    <ul className="fact-list">
+      {items.map((item) => (
+        <li key={item.title}>
+          <h3>{item.title}</h3>
+          <p>{item.text}</p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function OpenSource({ starCount }: { starCount: number | null }) {
+  return (
+    <section id="open-source" className="section wrap" aria-labelledby="oss-title">
+      <div className="section-head">
+        <h2 id="oss-title">Open source</h2>
+          <p>Licence MIT. Le code est public{"\u202F"}: tu peux le lire, le modifier, et dire ce qui manque.</p>
+      </div>
+      <div className="oss">
+        <p className="oss-repo">
+          <a href={REPO_URL} target="_blank" rel="noopener noreferrer">
+            github.com/chrisregis100/<br className="br-sm" /><span className="repo-slug">pont-lan-share<Glyph id="i-external" /></span>
+          </a>
+        </p>
+        <div className="oss-actions">
+          <GithubStarLink count={starCount} variant="primary" />
+          <a className="btn btn-secondary" href={CONTRIBUTING_URL} target="_blank" rel="noopener noreferrer">
+            Contribuer
+          </a>
+          <a className="btn btn-secondary" href={ISSUES_URL} target="_blank" rel="noopener noreferrer">
+            Signaler un bug /<br className="br-sm" />proposer une idée
+          </a>
+        </div>
+        <p className="oss-note">Une idée, un doute ou un bug{"\u202F"}: ouvre une issue. C’est le bon endroit pour un retour.</p>
+      </div>
+    </section>
+  );
+}
+
+function Faq() {
+  const [openIds, setOpenIds] = useState<ReadonlySet<string>>(() => new Set());
+
+  const handleToggle = (id: string) => {
+    setOpenIds((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    const key = event.key;
+    if (key !== "ArrowDown" && key !== "ArrowUp" && key !== "Home" && key !== "End") return;
+    const root = event.currentTarget.closest(".faq");
+    if (!root) return;
+    const buttons = [...root.querySelectorAll<HTMLButtonElement>("button")];
+    const index = buttons.indexOf(event.currentTarget);
+    if (index < 0) return;
+    event.preventDefault();
+    let next = index;
+    if (key === "ArrowDown") next = (index + 1) % buttons.length;
+    if (key === "ArrowUp") next = (index - 1 + buttons.length) % buttons.length;
+    if (key === "Home") next = 0;
+    if (key === "End") next = buttons.length - 1;
+    buttons[next]?.focus();
+  };
+
+  return (
+    <section id="faq" className="section wrap" aria-labelledby="faq-title">
+      <div className="section-head">
+        <h2 id="faq-title">Questions fréquentes</h2>
+        <p>Les réponses courtes. Le détail est dans le code.</p>
+      </div>
+      <div className="faq">
+        {FAQ.map((entry) => {
+          const isOpen = openIds.has(entry.id);
+          const panelId = `faq-panel-${entry.id}`;
+          const buttonId = `faq-button-${entry.id}`;
+          return (
+            <div className="faq-item" key={entry.id}>
+              <h3 className="faq-q">
+                <button
+                  id={buttonId}
+                  type="button"
+                  aria-expanded={isOpen}
+                  aria-controls={panelId}
+                  onClick={() => handleToggle(entry.id)}
+                  onKeyDown={handleKeyDown}
+                >
+                  {entry.question}
+                  <Glyph id="i-arrow-down" className="i faq-chevron" />
+                </button>
+              </h3>
+              <div className="faq-panel" id={panelId} role="region" aria-labelledby={buttonId} hidden={!isOpen}>
+                <p>{entry.answer}</p>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function GithubStarLink({ count, variant }: { count: number | null; variant: "nav" | "primary" }) {
+  const label = starLabel(count);
+  if (variant === "nav") {
+    return (
+      <a className="nav-star" href={REPO_URL} target="_blank" rel="noopener noreferrer" aria-label={label}>
+        <GithubMark />
+        <span className="nav-star-label">GitHub</span>
+        {count !== null ? <span className="nav-star-count">{formatStarCount(count)}</span> : null}
+      </a>
+    );
+  }
+  return (
+    <a className="btn btn-primary" href={REPO_URL} target="_blank" rel="noopener noreferrer">
+      <GithubMark />
+      Mettre une étoile sur GitHub
+      {count !== null ? <span className="star-count">{formatStarCount(count)}</span> : null}
+    </a>
+  );
+}
+
+function starLabel(count: number | null): string {
+  if (count === null) return "Mettre une étoile sur GitHub";
+  const noun = count === 1 ? "étoile" : "étoiles";
+  return `Mettre une étoile sur GitHub, ${formatStarCount(count)} ${noun}`;
+}
+
+function GithubMark() {
+  return (
+    <svg className="github-mark" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill="currentColor"
+        d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"
+      />
+    </svg>
+  );
+}
+
+function useStarCount(): number | null {
+  const [count, setCount] = useState<number | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4000);
+    let cancelled = false;
+    void (async () => {
+      try {
+        const response = await fetch(REPO_API, {
+          headers: { Accept: "application/vnd.github+json" },
+          signal: controller.signal,
+        });
+        if (!response.ok) return;
+        const countFromApi = readStarCount(await response.json());
+        if (!cancelled && countFromApi !== null) setCount(countFromApi);
+      } catch {
+        // Réseau, quota ou dépôt injoignable : le lien reste, sans chiffre.
+      } finally {
+        clearTimeout(timer);
+      }
+    })();
+    return () => {
+      cancelled = true;
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, []);
+  return count;
 }
 
 async function installerIsPresent(filename: string): Promise<Presence> {

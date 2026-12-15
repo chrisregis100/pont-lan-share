@@ -1,0 +1,32 @@
+name: Idée
+description: Proposer une amélioration ou poser une question sur le produit.
+title: "idée: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Décrivez le problème avant la solution, en français ou en anglais. Les dossiers, le code PIN, les favoris et la reprise d’un envoi sont déjà notés comme hors du MVP.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Quel problème voulez-vous résoudre ?
+      description: La situation concrète, pas seulement la fonctionnalité.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Piste, si vous en avez une
+      description: Facultatif. Une ébauche suffit.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Zone
+      options:
+        - Application
+        - Page navigateur
+        - Installeurs
+        - Page publique
+        - Autre
+    validations:
+      required: false
