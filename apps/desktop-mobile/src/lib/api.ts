@@ -107,6 +107,11 @@ export async function ensureCamera(request = true): Promise<void> {
   await invoke("ensure_camera", { request });
 }
 
+export async function releaseSendCache(paths: string[]): Promise<void> {
+  if (!isTauri() || paths.length === 0) return;
+  await invoke("release_send_cache", { paths });
+}
+
 export async function pickFilePaths(): Promise<string[]> {
   const selected = await open({
     multiple: true,

@@ -274,11 +274,13 @@ export function PontProvider({ children }: { children: ReactNode }) {
       showToast("Choisissez d'abord des fichiers.");
       return;
     }
+    const paths = selection.map((file) => file.path);
     setPanelOpen(true);
     if (!desktop) setPage("transfer");
     try {
-      await api.sendFiles(fingerprint, selection.map((file) => file.path));
+      await api.sendFiles(fingerprint, paths);
       setSelection([]);
+      void api.releaseSendCache(paths);
     } catch (error) {
       showToast(message(error));
     }
@@ -384,8 +386,16 @@ export function PontProvider({ children }: { children: ReactNode }) {
     setTextDraft,
     showToast,
     closePanel: () => setPanelOpen(false),
-    clearSelection: () => setSelection([]),
-    removeFile: (path: string) => setSelection((current) => current.filter((file) => file.path !== path)),
+    clearSelection: () => {
+      setSelection((current) => {
+        void api.releaseSendCache(current.map((file) => file.path));
+        return [];
+      });
+    },
+    removeFile: (path: string) => {
+      setSelection((current) => current.filter((file) => file.path !== path));
+      void api.releaseSendCache([path]);
+    },
     pickFiles,
     pickFolder,
     search,

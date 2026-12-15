@@ -304,7 +304,10 @@ jobs:
   publish-android:
     name: APK sur la release
     needs: [build, android]
-    if: always() && github.ref_type == 'tag' && needs.android.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped')
+    # `always` : un échec d'un installeur de bureau ne bloque pas l'APK.
+    # On attend quand même la fin de `build` pour laisser la release brouillon
+    # se créer quand un bureau a réussi.
+    if: always() && github.ref_type == 'tag' && needs.android.result == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -315,6 +318,7 @@ jobs:
       - name: Joindre l'APK à la release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           APK="$(find . -type f -name 'Pont_*_universal.apk' | head -n 1)"
@@ -322,4 +326,13 @@ jobs:
             echo "APK absent des artefacts." >&2
             exit 1
           fi
-          gh release upload "$GITHUB_REF_NAME" "$APK" --clobber
+          # Ce job ne fait pas de checkout : gh ne déduit pas le dépôt depuis git.
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "$APK" --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "$APK" \
+              --repo "$GITHUB_REPOSITORY" \
+              --draft \
+              --title "Pont ${GITHUB_REF_NAME}" \
+              --notes "APK Android. Les installeurs de bureau n'ont pas créé la release."
+          fi

@@ -30,7 +30,9 @@ import java.io.FileOutputStream
 object PontBridge {
     private const val CAMERA_REQUEST = 41
     private const val STORAGE_REQUEST = 42
-    private val permissionLock = Object()
+    private val storageLock = Object()
+    private var storageWaiting = false
+    private var storageAnswered = false
     private var multicast: WifiManager.MulticastLock? = null
 
     @JvmStatic
@@ -62,8 +64,12 @@ object PontBridge {
 
     @JvmStatic
     fun onPermissionResult(requestCode: Int) {
-        if (requestCode != CAMERA_REQUEST && requestCode != STORAGE_REQUEST) return
-        synchronized(permissionLock) { permissionLock.notifyAll() }
+        if (requestCode != STORAGE_REQUEST) return
+        synchronized(storageLock) {
+            storageWaiting = false
+            storageAnswered = true
+            storageLock.notifyAll()
+        }
     }
 
     /**
@@ -95,12 +101,13 @@ object PontBridge {
     @JvmStatic
     fun requestLegacyStorage(activity: Activity) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) return
-        if (hasPermission(activity, android.Manifest.permission.WRITE_EXTERNAL_STORAGE)) return
-        ActivityCompat.requestPermissions(
-            activity,
-            arrayOf(android.Manifest.permission.WRITE_EXTERNAL_STORAGE),
-            STORAGE_REQUEST,
-        )
+        val permission = android.Manifest.permission.WRITE_EXTERNAL_STORAGE
+        if (hasPermission(activity, permission)) return
+        synchronized(storageLock) {
+            if (storageWaiting || storageAnswered) return
+            storageWaiting = true
+        }
+        ActivityCompat.requestPermissions(activity, arrayOf(permission), STORAGE_REQUEST)
     }
 
     @JvmStatic
@@ -207,24 +214,37 @@ object PontBridge {
     }
 
     /**
-     * Affiche la demande puis attend la réponse, sans perdre le signal si
-     * l'utilisateur répond avant le `wait`. Sur le fil de l'interface, on ne
-     * bloque pas : la boîte ne pourrait plus s'afficher.
+     * Attend l'accord ou le refus réel, pas un délai.
+     * La boîte est souvent déjà ouverte au lancement : un `wait` de 30 s
+     * expirait avant le geste, et ce fichier reçu n'était plus recopié.
+     * Seul le résultat stockage réveille l'attente (pas la caméra).
+     * Sur le fil de l'interface, on ne bloque pas : la boîte ne pourrait plus s'afficher.
      */
     private fun awaitPermission(activity: Activity, permission: String, requestCode: Int): Boolean {
         if (hasPermission(activity, permission)) return true
         if (Looper.myLooper() == Looper.getMainLooper()) {
-            ActivityCompat.requestPermissions(activity, arrayOf(permission), requestCode)
+            requestLegacyStorage(activity)
             return false
         }
-        synchronized(permissionLock) {
-            activity.runOnUiThread {
-                ActivityCompat.requestPermissions(activity, arrayOf(permission), requestCode)
+        synchronized(storageLock) {
+            if (!hasPermission(activity, permission) && !storageWaiting && !storageAnswered) {
+                storageWaiting = true
+                activity.runOnUiThread {
+                    if (hasPermission(activity, permission)) {
+                        onPermissionResult(requestCode)
+                    } else {
+                        ActivityCompat.requestPermissions(activity, arrayOf(permission), requestCode)
+                    }
+                }
             }
-            try {
-                permissionLock.wait(30_000)
-            } catch (_: InterruptedException) {
-                Thread.currentThread().interrupt()
+            while (!hasPermission(activity, permission) && !storageAnswered) {
+                if (activity.isDestroyed) break
+                try {
+                    storageLock.wait(60_000)
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    break
+                }
             }
         }
         return hasPermission(activity, permission)

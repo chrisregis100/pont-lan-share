@@ -308,6 +308,8 @@ async fn send_files(
     paths: Vec<String>,
 ) -> Result<TransferSnapshot, String> {
     let node = state.node().await?;
+    #[cfg(target_os = "android")]
+    let _inflight = send_cache::InflightHold::hold(&paths);
     let files = paths.into_iter().map(PathBuf::from).collect();
     node.send_paths(&fingerprint, files).await.map_err(failure)
 }
@@ -343,6 +345,8 @@ async fn start_browser_share(
     paths: Vec<String>,
 ) -> Result<BrowserSessionInfo, String> {
     let node = state.node().await?;
+    #[cfg(target_os = "android")]
+    let _inflight = send_cache::InflightHold::hold(&paths);
     let files = paths.into_iter().map(PathBuf::from).collect();
     node.start_browser_share(files).await.map_err(failure)
 }
@@ -377,7 +381,11 @@ fn ensure_camera(request: bool) -> Result<(), String> {
 }
 
 #[tauri::command]
-async fn materialize_paths(app: AppHandle, paths: Vec<String>) -> Result<Vec<String>, String> {
+async fn materialize_paths(
+    app: AppHandle,
+    state: tauri::State<'_, AppState>,
+    paths: Vec<String>,
+) -> Result<Vec<String>, String> {
     #[cfg(target_os = "android")]
     {
         let needs_copy = paths.iter().any(|path| path.starts_with("content:"));
@@ -390,44 +398,42 @@ async fn materialize_paths(app: AppHandle, paths: Vec<String>) -> Result<Vec<Str
             .map_err(|error| error.to_string())?
             .join("envoi");
         std::fs::create_dir_all(&dir).map_err(|error| error.to_string())?;
-        sweep_send_cache(&dir);
-        return tauri::async_runtime::spawn_blocking(move || android::materialize_paths(&dir, &paths))
-            .await
-            .map_err(|error| error.to_string())?;
+        let shared = state
+            .node_now()
+            .map(|node| node.shared_file_paths())
+            .unwrap_or_default();
+        let mut keep = send_cache::kept_paths(&dir, shared);
+        for path in &paths {
+            let path = PathBuf::from(path);
+            if path.starts_with(&dir) {
+                keep.insert(path);
+            }
+        }
+        send_cache::sweep(&dir, &keep);
+        let cache_dir = dir.clone();
+        let copied = tauri::async_runtime::spawn_blocking(move || {
+            android::materialize_paths(&cache_dir, &paths)
+        })
+        .await
+        .map_err(|error| error.to_string())??;
+        send_cache::remember(&dir, &copied);
+        return Ok(copied);
     }
     #[cfg(not(target_os = "android"))]
     {
-        let _ = app;
+        let _ = (app, state);
         Ok(paths)
     }
 }
 
-#[cfg(target_os = "android")]
-fn sweep_send_cache(dir: &std::path::Path) {
-    let Some(cutoff) = std::time::SystemTime::now().checked_sub(std::time::Duration::from_secs(24 * 60 * 60)) else {
-        return;
-    };
-    clear_directory_if(dir, |modified| modified < cutoff);
-}
-
-#[cfg(target_os = "android")]
-fn clear_directory(dir: &std::path::Path) {
-    clear_directory_if(dir, |_| true);
-}
-
-#[cfg(target_os = "android")]
-fn clear_directory_if(dir: &std::path::Path, remove: impl Fn(std::time::SystemTime) -> bool) {
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return;
-    };
-    for entry in entries.flatten() {
-        let Ok(modified) = entry.metadata().and_then(|meta| meta.modified()) else {
-            continue;
-        };
-        if remove(modified) {
-            let _ = std::fs::remove_file(entry.path());
-        }
-    }
+/// Retire du cache les chemins que la sélection ne garde plus.
+/// Un envoi en cours et le partage navigateur restent protégés au prochain balayage.
+#[tauri::command]
+fn release_send_cache(paths: Vec<String>) {
+    #[cfg(target_os = "android")]
+    send_cache::release(&paths);
+    #[cfg(not(target_os = "android"))]
+    let _ = paths;
 }
 
 #[tauri::command]
@@ -464,6 +470,7 @@ pub fn run() {
             qr_payload,
             ensure_camera,
             materialize_paths,
+            release_send_cache,
             open_download_folder
         ])
         .setup(|app| {
@@ -473,7 +480,8 @@ pub fn run() {
                     eprintln!("verrou multicast : {error}");
                 }
                 if let Ok(cache) = app.path().app_cache_dir() {
-                    clear_directory(&cache.join("envoi"));
+                    send_cache::reset();
+                    send_cache::clear_dir(&cache.join("envoi"));
                 }
             }
             let (sender, receiver) = watch::channel(Boot::Pending);
@@ -529,4 +537,177 @@ pub fn run() {
                 }
             }
         });
+}
+
+/// Fichiers copiés depuis une URI `content://` pour l'envoi Android.
+/// On ne supprime pas un fichier encore dans la sélection, dans un envoi,
+/// ou servi par le partage navigateur.
+#[cfg(any(target_os = "android", test))]
+mod send_cache {
+    use std::collections::{HashMap, HashSet};
+    use std::path::{Path, PathBuf};
+    use std::sync::{LazyLock, Mutex};
+    use std::time::{Duration, SystemTime};
+
+    struct Holds {
+        selection: HashSet<PathBuf>,
+        inflight: HashMap<PathBuf, usize>,
+    }
+
+    static HOLDS: LazyLock<Mutex<Holds>> = LazyLock::new(|| {
+        Mutex::new(Holds {
+            selection: HashSet::new(),
+            inflight: HashMap::new(),
+        })
+    });
+
+    fn lock() -> std::sync::MutexGuard<'static, Holds> {
+        HOLDS.lock().unwrap_or_else(|error| error.into_inner())
+    }
+
+    pub fn reset() {
+        let mut holds = lock();
+        holds.selection.clear();
+        holds.inflight.clear();
+    }
+
+    pub fn remember(dir: &Path, paths: &[String]) {
+        let mut holds = lock();
+        for path in paths {
+            let path = PathBuf::from(path);
+            if path.starts_with(dir) {
+                holds.selection.insert(path);
+            }
+        }
+    }
+
+    pub fn release(paths: &[String]) {
+        let mut holds = lock();
+        for path in paths {
+            holds.selection.remove(Path::new(path));
+        }
+    }
+
+    pub fn kept_paths(dir: &Path, extra: impl IntoIterator<Item = PathBuf>) -> HashSet<PathBuf> {
+        let holds = lock();
+        let mut keep = HashSet::new();
+        for path in holds.selection.iter().chain(holds.inflight.keys()) {
+            if path.starts_with(dir) {
+                keep.insert(path.clone());
+            }
+        }
+        drop(holds);
+        for path in extra {
+            if path.starts_with(dir) {
+                keep.insert(path);
+            }
+        }
+        keep
+    }
+
+    #[cfg(target_os = "android")]
+    pub struct InflightHold(Vec<String>);
+
+    #[cfg(target_os = "android")]
+    impl InflightHold {
+        pub fn hold(paths: &[String]) -> Self {
+            let mut holds = lock();
+            for path in paths {
+                *holds.inflight.entry(PathBuf::from(path)).or_insert(0) += 1;
+            }
+            Self(paths.to_vec())
+        }
+    }
+
+    #[cfg(target_os = "android")]
+    impl Drop for InflightHold {
+        fn drop(&mut self) {
+            let mut holds = lock();
+            for path in &self.0 {
+                let path = PathBuf::from(path);
+                let Some(count) = holds.inflight.get_mut(&path) else {
+                    continue;
+                };
+                *count = count.saturating_sub(1);
+                if *count == 0 {
+                    holds.inflight.remove(&path);
+                }
+            }
+        }
+    }
+
+    pub fn clear_dir(dir: &Path) {
+        sweep_if(dir, |_, _| true);
+    }
+
+    pub fn sweep(dir: &Path, keep: &HashSet<PathBuf>) {
+        let Some(cutoff) = SystemTime::now().checked_sub(Duration::from_secs(24 * 60 * 60)) else {
+            return;
+        };
+        sweep_if(dir, |path, modified| modified < cutoff && !keep.contains(path));
+    }
+
+    fn sweep_if(dir: &Path, remove: impl Fn(&Path, SystemTime) -> bool) {
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let Ok(modified) = entry.metadata().and_then(|meta| meta.modified()) else {
+                continue;
+            };
+            if remove(&path, modified) {
+                let _ = std::fs::remove_file(path);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod send_cache_tests {
+    use super::send_cache;
+    use std::fs;
+    use std::path::PathBuf;
+    use std::time::{Duration, SystemTime};
+
+    #[test]
+    fn sweep_keeps_held_and_fresh_files() {
+        send_cache::reset();
+        let dir = std::env::temp_dir().join(format!("pont-envoi-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let stale = dir.join("ancien.bin");
+        let held = dir.join("retenu.bin");
+        let fresh = dir.join("recent.bin");
+        fs::write(&stale, b"a").unwrap();
+        fs::write(&held, b"b").unwrap();
+        fs::write(&fresh, b"c").unwrap();
+        let ancient = SystemTime::UNIX_EPOCH + Duration::from_secs(10);
+        fs::OpenOptions::new()
+            .write(true)
+            .open(&stale)
+            .unwrap()
+            .set_modified(ancient)
+            .unwrap();
+        fs::OpenOptions::new()
+            .write(true)
+            .open(&held)
+            .unwrap()
+            .set_modified(ancient)
+            .unwrap();
+        send_cache::remember(&dir, &[held.to_string_lossy().to_string()]);
+        let keep = send_cache::kept_paths(&dir, std::iter::empty::<PathBuf>());
+        send_cache::sweep(&dir, &keep);
+        assert!(!stale.exists(), "un fichier ancien sans usage doit partir");
+        assert!(held.exists(), "un fichier encore sélectionné doit rester");
+        assert!(fresh.exists(), "un fichier de moins de 24 h doit rester");
+        send_cache::release(&[held.to_string_lossy().to_string()]);
+        let keep = send_cache::kept_paths(&dir, [held.clone()]);
+        send_cache::sweep(&dir, &keep);
+        assert!(held.exists(), "un partage navigateur encore ouvert doit rester");
+        send_cache::clear_dir(&dir);
+        assert!(!held.exists() && !fresh.exists(), "vider le cache enlève tout");
+        send_cache::reset();
+        let _ = fs::remove_dir_all(&dir);
+    }
 }

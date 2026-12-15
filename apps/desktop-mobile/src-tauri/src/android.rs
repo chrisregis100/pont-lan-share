@@ -24,6 +24,8 @@ fn with_activity<T>(
         .map_err(|error| error.to_string())?;
     let activity = unsafe { JObject::from_raw(context.context().cast()) };
     let result = body(&mut env, &activity);
+    // Une exception encore en attente ferait avorter le détachement du fil.
+    clear_jni_exception(&mut env);
     // Références globales du processus, pas des locales à libérer.
     std::mem::forget(activity);
     drop(env);
@@ -39,33 +41,51 @@ fn check_status(value: String) -> Result<String, String> {
     }
 }
 
+/// Un appel JNI en erreur laisse souvent l'exception Java en attente.
+/// La détacher avec le fil ferait avorter le processus.
+fn clear_jni_exception(env: &mut jni::JNIEnv) {
+    if env.exception_check().unwrap_or(false) {
+        let _ = env.exception_clear();
+    }
+}
+
+macro_rules! jni_call {
+    ($env:expr, $call:expr) => {
+        match $call {
+            Ok(value) => value,
+            Err(error) => {
+                clear_jni_exception($env);
+                return Err(error.to_string());
+            }
+        }
+    };
+}
+
 fn bridge_class(env: &mut jni::JNIEnv, activity: &JObject) -> Result<GlobalRef, String> {
     if let Some(class) = BRIDGE_CLASS.lock().map_err(|error| error.to_string())?.clone() {
         return Ok(class);
     }
-    let loader = env
-        .call_method(activity, "getClassLoader", "()Ljava/lang/ClassLoader;", &[])
-        .and_then(|value| value.l())
-        .map_err(|error| error.to_string())?;
-    let name = env
-        .new_string("app.pont.local.PontBridge")
-        .map_err(|error| error.to_string())?;
-    let class = env
-        .call_method(
+    let loader = jni_call!(
+        env,
+        env.call_method(activity, "getClassLoader", "()Ljava/lang/ClassLoader;", &[])
+            .and_then(|value| value.l())
+    );
+    let name = jni_call!(env, env.new_string("app.pont.local.PontBridge"));
+    let class = jni_call!(
+        env,
+        env.call_method(
             &loader,
             "loadClass",
             "(Ljava/lang/String;)Ljava/lang/Class;",
             &[JValue::Object(&name)],
         )
         .and_then(|value| value.l())
-        .map_err(|error| error.to_string())?;
+    );
     if env.exception_check().unwrap_or(false) {
-        env.exception_clear().ok();
+        clear_jni_exception(env);
         return Err("PontBridge introuvable".into());
     }
-    let global = env
-        .new_global_ref(&class)
-        .map_err(|error| error.to_string())?;
+    let global = jni_call!(env, env.new_global_ref(&class));
     *BRIDGE_CLASS.lock().map_err(|error| error.to_string())? = Some(global.clone());
     Ok(global)
 }
@@ -81,18 +101,13 @@ fn call_bridge(
     let mut args = Vec::with_capacity(1 + extra.len());
     args.push(JValue::Object(activity));
     args.extend_from_slice(extra);
-    let value = env
-        .call_static_method(&class, method, signature, &args)
-        .map_err(|error| error.to_string())?;
+    let value = jni_call!(env, env.call_static_method(&class, method, signature, &args));
     if env.exception_check().unwrap_or(false) {
-        env.exception_clear().ok();
+        clear_jni_exception(env);
         return Err(format!("{method} a levé une exception"));
     }
-    let object = value.l().map_err(|error| error.to_string())?;
-    let text: String = env
-        .get_string(&JString::from(object))
-        .map_err(|error| error.to_string())?
-        .into();
+    let object = jni_call!(env, value.l());
+    let text: String = jni_call!(env, env.get_string(&JString::from(object))).into();
     check_status(text)
 }
 

@@ -326,6 +326,18 @@ impl Node {
             .as_ref()
             .map(|runtime| runtime.info())
     }
+
+    /// Chemins encore servis par le partage navigateur. Le cache d'envoi
+    /// Android ne doit pas les effacer tant que la session est ouverte.
+    pub fn shared_file_paths(&self) -> Vec<PathBuf> {
+        self.inner
+            .browser
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .as_ref()
+            .map(|runtime| runtime.files.iter().map(|file| file.path.clone()).collect())
+            .unwrap_or_default()
+    }
 }
 
 impl NodeConfig {
