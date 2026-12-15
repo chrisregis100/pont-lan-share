@@ -86,6 +86,7 @@ impl Node {
             chunk_delay: config.chunk_delay,
             verifying: std::sync::Mutex::new(std::collections::HashSet::new()),
             probe_block: std::sync::Mutex::new(std::collections::HashMap::new()),
+            on_file_saved: config.on_file_saved,
         });
 
         let port = crate::server::spawn(inner.clone(), config.https_port).await?;
@@ -340,6 +341,7 @@ impl NodeConfig {
             ask_confirmation: true,
             visible: true,
             chunk_delay: Duration::ZERO,
+            on_file_saved: None,
         }
     }
 }

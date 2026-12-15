@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import QRCode from "qrcode";
 import jsQR from "jsqr";
 import type { HistoryEntry, Peer, Settings, TransferSnapshot } from "@pont/protocol";
-import { qrPayload } from "./lib/api";
+import { ensureCamera, qrPayload } from "./lib/api";
 import {
   dayLabel,
   directionLabel,
@@ -509,10 +509,11 @@ export function SettingsView() {
           <div className="srow">
             <div className="grow">
               <div className="bs">Dossier de réception</div>
-              <div className="cap muted">{shortDir(settings.downloadDir)}</div>
+              <div className="cap muted">{platform === "android" ? "Téléchargements/Pont" : shortDir(settings.downloadDir)}</div>
             </div>
-            <FolderButton current={settings} />
+            {platform === "android" ? null : <FolderButton current={settings} />}
           </div>
+          {platform === "android" ? <p className="cap muted">Les fichiers reçus sont copiés dans le dossier public Téléchargements, dans Pont.</p> : null}
           <div className="srow">
             <div className="grow">
               <div className="bs">Demander confirmation</div>
@@ -757,6 +758,7 @@ export function ScanScreen() {
   const addAddress = pont.addAddress;
   const [hint, setHint] = useState("Placez le QR code de l’autre appareil dans le cadre");
   useEffect(() => {
+    void ensureCamera().catch(() => undefined);
     const video = document.querySelector<HTMLVideoElement>("#pont-scan");
     if (!video) return;
     let stream: MediaStream | null = null;

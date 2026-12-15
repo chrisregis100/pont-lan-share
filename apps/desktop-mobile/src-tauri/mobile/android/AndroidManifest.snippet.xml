@@ -1,8 +1,8 @@
 <!--
-  Permissions à fusionner dans src-tauri/gen/android/app/src/main/AndroidManifest.xml
-  après `pnpm tauri android init`. INTERNET est déjà ajouté par Tauri.
-  Les fichiers .kt de ce dossier ne sont pas compilés tant qu'ils ne sont pas
-  copiés dans le projet Android généré.
+  Rappel des permissions. La source compilée est
+  gen/android/app/src/main/AndroidManifest.xml.
+  `tauri android init` écrase ce manifeste : reporter ces lignes ensuite.
+  PontBridge.kt de ce dossier est compilé via sourceSets dans app/build.gradle.kts.
 -->
 <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />

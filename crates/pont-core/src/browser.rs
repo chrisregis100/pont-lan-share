@@ -341,6 +341,7 @@ async fn upload(
             let _ = tokio::fs::remove_file(&file.partial).await;
             continue;
         }
+        node.note_saved_file(&dest, &file.file_type);
         node.remember(
             "in",
             "Navigateur",

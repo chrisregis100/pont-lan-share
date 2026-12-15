@@ -43,6 +43,12 @@
         "installMode": "perMachine",
         "installerHooks": "./windows/hooks.nsh"
       }
+    },
+    "macOS": {
+      "signingIdentity": "-",
+      "hardenedRuntime": false,
+      "infoPlist": "Info.plist",
+      "minimumSystemVersion": "10.15"
     }
   }
 }

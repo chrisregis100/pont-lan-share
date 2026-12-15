@@ -102,6 +102,11 @@ export async function openDownloadFolder(): Promise<void> {
   return invoke("open_download_folder");
 }
 
+export async function ensureCamera(): Promise<void> {
+  if (!isTauri()) return;
+  await invoke("ensure_camera");
+}
+
 export async function pickFilePaths(): Promise<string[]> {
   const selected = await open({
     multiple: true,
@@ -109,5 +114,9 @@ export async function pickFilePaths(): Promise<string[]> {
     title: "Choisir des fichiers",
   });
   if (!selected) return [];
-  return Array.isArray(selected) ? selected : [selected];
+  const paths = Array.isArray(selected) ? selected : [selected];
+  if (paths.some((path) => path.startsWith("content:"))) {
+    return invoke<string[]>("materialize_paths", { paths });
+  }
+  return paths;
 }

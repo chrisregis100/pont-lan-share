@@ -141,6 +141,12 @@ fn handle_packet(node: &Arc<NodeInner>, bytes: &[u8], address: SocketAddr) {
     });
 }
 
+/// Sur macOS, le socket suffit : l'application n'est pas sandboxée, donc
+/// l'entitlement `com.apple.developer.networking.multicast` n'est pas requis.
+/// macOS 15 peut quand même demander l'accès au réseau local
+/// (`NSLocalNetworkUsageDescription` dans Info.plist) avant de livrer les
+/// paquets. Sur Android, le système jette le multicast tant que la coque
+/// n'a pas pris un `WifiManager.MulticastLock`.
 fn bind_multicast(port: u16) -> std::io::Result<UdpSocket> {
     let socket = Socket::new(Domain::IPV4, Type::DGRAM, Some(Protocol::UDP))?;
     socket.set_reuse_address(true)?;

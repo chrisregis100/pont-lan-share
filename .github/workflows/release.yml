@@ -1,14 +1,15 @@
-# Installeurs Pont. Non signés.
+# Installeurs Pont. macOS et Linux non signés. Android signé si les secrets
+# sont présents, sinon avec un keystore jetable (l'APK s'installe quand même).
 # workflow_dispatch : Windows seul par défaut (minutes Actions d'un dépôt privé).
-# Tag v* : Windows, Linux et macOS, plus une release GitHub en brouillon.
+# Tag v* : Windows, Linux, macOS et Android, plus une release GitHub en brouillon.
 #
 # Noms d'artefacts (version = tauri.conf.json) :
 #   Pont_<version>_x64-setup.exe
 #   Pont_<version>_x64.msi
 #   Pont_<version>_amd64.AppImage
 #   Pont_<version>_amd64.deb
-#   Pont_<version>_aarch64.dmg
-#   Pont_<version>_x64.dmg
+#   Pont_<version>_universal.dmg
+#   Pont_<version>_universal.apk
 name: Installeurs
 
 on:
@@ -21,6 +22,7 @@ on:
           - windows
           - linux
           - macos
+          - android
           - all
         default: windows
   push:
@@ -40,6 +42,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       include: ${{ steps.set.outputs.include }}
+      android: ${{ steps.set.outputs.android }}
     steps:
       - id: set
         env:
@@ -54,44 +57,44 @@ jobs:
                   "family": "windows",
                   "os": "windows-latest",
                   "target": "x86_64-pc-windows-msvc",
-                  "bundles": "nsis,msi",
+                  "args": "--target x86_64-pc-windows-msvc --bundles nsis,msi",
               },
               {
                   "label": "Linux x64",
                   "family": "linux",
                   "os": "ubuntu-22.04",
                   "target": "x86_64-unknown-linux-gnu",
-                  "bundles": "appimage,deb",
+                  "args": "--target x86_64-unknown-linux-gnu --bundles appimage,deb",
               },
               {
-                  "label": "macOS Apple Silicon",
+                  "label": "macOS universel",
                   "family": "macos",
                   "os": "macos-latest",
-                  "target": "aarch64-apple-darwin",
-                  "bundles": "dmg",
-              },
-              {
-                  "label": "macOS Intel",
-                  "family": "macos",
-                  "os": "macos-latest",
-                  "target": "x86_64-apple-darwin",
-                  "bundles": "dmg",
+                  "target": "aarch64-apple-darwin,x86_64-apple-darwin",
+                  "args": "--target universal-apple-darwin --bundles dmg",
               },
           ]
           event = os.environ["EVENT"]
           choice = os.environ.get("PLATFORMS") or "windows"
-          if event == "push" or choice == "all":
+          if choice == "android":
+              picked = []
+              android = True
+          elif event == "push" or choice == "all":
               picked = rows
+              android = True
           else:
               picked = [row for row in rows if row["family"] == choice] or [rows[0]]
+              android = False
           path = os.environ["GITHUB_OUTPUT"]
           with open(path, "a", encoding="utf-8") as handle:
               handle.write("include=" + json.dumps(picked) + "\n")
+              handle.write("android=" + ("true" if android else "false") + "\n")
           PY
 
   build:
     name: ${{ matrix.label }}
     needs: matrix
+    if: needs.matrix.outputs.include != '[]'
     strategy:
       fail-fast: false
       matrix:
@@ -119,8 +122,29 @@ jobs:
         if: matrix.family == 'linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev librsvg2-dev patchelf
+          # Tauri 2 : WebKitGTK 4.1 (pas 4.0). libsoup 3 et JavaScriptCore 4.1
+          # viennent avec libwebkit2gtk-4.1-dev ; on les nomme pour que l'échec
+          # soit explicite si l'image ne les a pas.
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libjavascriptcoregtk-4.1-dev \
+            libsoup-3.0-dev \
+            libgtk-3-dev \
+            build-essential \
+            curl \
+            wget \
+            file \
+            libxdo-dev \
+            libssl-dev \
+            librsvg2-dev \
+            patchelf \
+            pkg-config \
+            libfuse2
           sudo apt-get install -y libayatana-appindicator3-dev || sudo apt-get install -y libappindicator3-dev
+
+      - name: Signature ad hoc macOS
+        if: matrix.family == 'macos'
+        run: echo "APPLE_SIGNING_IDENTITY=-" >> "$GITHUB_ENV"
 
       - name: Dépendances JavaScript
         run: pnpm install --frozen-lockfile
@@ -132,7 +156,7 @@ jobs:
         with:
           projectPath: apps/desktop-mobile
           tauriScript: pnpm tauri
-          args: --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
+          args: ${{ matrix.args }}
           uploadWorkflowArtifacts: true
           uploadUpdaterJson: false
           uploadUpdaterSignatures: false
@@ -142,12 +166,142 @@ jobs:
           releaseName: Pont ${{ github.ref_name }}
           releaseDraft: true
           releaseBody: |
-            Installeurs non signés de Pont ${{ github.ref_name }}.
+            Installeurs de Pont ${{ github.ref_name }}.
             Le numéro dans le nom de fichier est la version de l'application (tauri.conf.json), pas le libellé du tag.
 
             - Windows : Pont_<version>_x64-setup.exe (NSIS, règle de pare-feu) et Pont_<version>_x64.msi (sans règle de pare-feu).
             - Linux : Pont_<version>_amd64.AppImage et Pont_<version>_amd64.deb.
-            - macOS : Pont_<version>_aarch64.dmg (Apple Silicon) et Pont_<version>_x64.dmg (Intel).
+            - macOS : Pont_<version>_universal.dmg (Apple Silicon et Intel, signature ad hoc, non notarisée).
+            - Android : Pont_<version>_universal.apk (arm64-v8a, armeabi-v7a, x86_64).
 
             Windows SmartScreen : Informations complémentaires, puis Exécuter quand même.
+            macOS Gatekeeper : clic droit sur Pont, puis Ouvrir. Ou `xattr -dr com.apple.quarantine /Applications/Pont.app`.
+            Linux AppImage : `chmod +x` avant de lancer.
+            Android : autoriser les sources inconnues, puis ouvrir l'APK.
             L'installateur NSIS demande les droits administrateur pour autoriser Pont dans le pare-feu (TCP et UDP 53317, et le programme, dont le port HTTP du partage navigateur).
+
+  android:
+    name: Android universel
+    needs: matrix
+    if: needs.matrix.outputs.android == 'true'
+    runs-on: ubuntu-22.04
+    env:
+      NDK_VERSION: "29.0.13846066"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: android-actions/setup-android@v3
+
+      - name: SDK Android et NDK
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platform-tools" "platforms;android-37.0" "build-tools;37.0.0" "ndk;${NDK_VERSION}"
+          echo "NDK_HOME=${ANDROID_HOME}/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
+          echo "JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Dépendances JavaScript
+        run: pnpm install --frozen-lockfile
+
+      - name: Keystore de signature
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          KS="${RUNNER_TEMP}/pont-release.jks"
+          if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ] && [ -n "${ANDROID_KEYSTORE_PASSWORD:-}" ] && [ -n "${ANDROID_KEY_ALIAS:-}" ] && [ -n "${ANDROID_KEY_PASSWORD:-}" ]; then
+            echo "Signature : keystore des secrets GitHub."
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$KS"
+            ALIAS="$ANDROID_KEY_ALIAS"
+            STORE_PASS="$ANDROID_KEYSTORE_PASSWORD"
+            KEY_PASS="$ANDROID_KEY_PASSWORD"
+          else
+            echo "::notice::Secrets ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS ou ANDROID_KEY_PASSWORD absents. Keystore jetable : l'APK s'installe, ce n'est pas une signature de publication."
+            ALIAS="pont"
+            STORE_PASS="pont-ci-throwaway"
+            KEY_PASS="pont-ci-throwaway"
+            keytool -genkeypair -v \
+              -keystore "$KS" \
+              -alias "$ALIAS" \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$STORE_PASS" \
+              -keypass "$KEY_PASS" \
+              -dname "CN=Pont CI, OU=Pont, O=Pont, L=Local, ST=Local, C=FR"
+          fi
+          cat > apps/desktop-mobile/src-tauri/gen/android/keystore.properties <<EOF
+          password=${STORE_PASS}
+          keyPassword=${KEY_PASS}
+          keyAlias=${ALIAS}
+          storeFile=${KS}
+          EOF
+
+      - name: Compiler l'APK
+        run: pnpm --dir apps/desktop-mobile exec tauri android build --apk --target aarch64 --target armv7 --target x86_64 --ci
+        env:
+          NDK_HOME: ${{ env.NDK_HOME }}
+          CI: "true"
+
+      - name: Nommer l'APK
+        id: apk
+        run: |
+          set -euo pipefail
+          VERSION="$(python3 -c 'import json; print(json.load(open("apps/desktop-mobile/src-tauri/tauri.conf.json"))["version"])')"
+          NAME="Pont_${VERSION}_universal.apk"
+          ROOT="apps/desktop-mobile/src-tauri/gen/android/app/build/outputs/apk"
+          FOUND="$(find "$ROOT" -type f -name '*.apk' ! -name '*unsigned*' | sort | head -n 1)"
+          if [ -z "$FOUND" ]; then
+            FOUND="$(find "$ROOT" -type f -name '*.apk' | sort | head -n 1)"
+          fi
+          if [ -z "$FOUND" ]; then
+            echo "Aucun APK dans $ROOT" >&2
+            find "$ROOT" -type f || true
+            exit 1
+          fi
+          cp "$FOUND" "$NAME"
+          echo "fichier=$NAME" >> "$GITHUB_OUTPUT"
+          echo "taille=$(stat -c%s "$NAME")" >> "$GITHUB_OUTPUT"
+          echo "APK $NAME ($(stat -c%s "$NAME") octets) depuis $FOUND"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.apk.outputs.fichier }}
+          path: ${{ steps.apk.outputs.fichier }}
+          if-no-files-found: error
+
+      - name: Joindre l'APK à la release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          APK="${{ steps.apk.outputs.fichier }}"
+          for _ in $(seq 1 40); do
+            if gh release upload "$GITHUB_REF_NAME" "$APK" --clobber; then
+              exit 0
+            fi
+            sleep 30
+          done
+          echo "La release n'a pas accepté l'APK." >&2
+          exit 1

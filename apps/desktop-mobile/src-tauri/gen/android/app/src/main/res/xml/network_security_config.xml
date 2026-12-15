@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Le transfert de pair à pair n'utilise pas le magasin du système : rustls
+  épingle l'empreinte du certificat auto-signé. Cette config concerne le
+  WebView (page locale, éventuel HTTP du LAN) et les certificats que
+  l'utilisateur a installés.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

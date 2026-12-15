@@ -79,27 +79,23 @@ Variables lues au démarrage de l'application :
 
 Pare-feu : l'installateur Windows NSIS (`Pont_<version>_x64-setup.exe`) demande les droits administrateur et ajoute trois règles entrantes, retirées à la désinstallation : le programme Pont (tous les ports, dont la page navigateur), TCP 53317 et UDP 53317. Le profil est `any`, pour qu'un Wi-Fi classé Public ne bloque pas l'échange. Le `.msi` ne pose pas ces règles. Sans l'installateur NSIS, lancer `scripts/windows-firewall.ps1` dans PowerShell administrateur (`-Exe` pour la règle du programme).
 
-## Android et iOS
+## Android
 
-Les cibles mobiles ne sont pas générées dans ce dépôt. `tauri android init` et `tauri ios init` créent `src-tauri/gen/`, qui dépend d'un SDK Android ou de Xcode. Cette machine est sous Linux : Xcode n'y est pas, et l'init iOS n'a pas été lancé. L'init Android n'a pas non plus été retenu dans l'arbre, pour ne pas figer un projet Gradle incomplet.
+Le projet Gradle est dans `apps/desktop-mobile/src-tauri/gen/android` (`pnpm tauri android init`). Ne pas relancer l'init sans reporter les changements du manifeste, de `MainActivity` et de `app/build.gradle.kts` : la commande régénère ces fichiers.
 
-Ce qui est prêt à fusionner après l'init :
-
-- `src-tauri/mobile/android/AndroidManifest.snippet.xml` — multicast, Wi-Fi, stockage jusqu'aux versions d'API où Android l'exige encore, notifications.
-- `src-tauri/mobile/android/MulticastLock.kt` — verrou multicast. Pas encore appelé par l'activité.
+- `gen/android/app/src/main/AndroidManifest.xml` — `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE`, `CHANGE_WIFI_MULTICAST_STATE`, caméra, stockage jusqu'aux API où Android l'exige encore. `usesCleartextTraffic` et `network_security_config.xml` laissent passer le HTTP du LAN. Le HTTPS de pair à pair ne passe pas par le magasin Android : `pont-core` épingle l'empreinte du certificat auto-signé avec rustls.
+- `src-tauri/mobile/android/PontBridge.kt` — compilé avec l'application (source Gradle). Il prend le `WifiManager.MulticastLock` au démarrage, copie les URI `content://` du sélecteur vers un vrai fichier, et publie chaque fichier reçu dans `Téléchargements/Pont` via MediaStore (API 29+) ou le dossier public sur les versions plus anciennes.
 - `src-tauri/mobile/android/HotspotPlugin.kt` — `WifiManager.startLocalOnlyHotspot`. Pas enregistré. L'écran le dit clairement et n'affiche pas de faux QR.
-- `src-tauri/mobile/ios/Info.plist.snippet.xml` — `NSLocalNetworkUsageDescription`, `NSBonjourServices`, caméra, réseau local en HTTP clair pour la page navigateur.
 
-Sur Android, le stockage public `Downloads` est limité par le stockage ciblé. Le MVP enregistre dans le dossier choisi par l'application (`download_dir`). Copier vers le dossier public Téléchargements reste à brancher avec le plugin de système de fichiers.
-
-Ordre prévu sur une machine équipée :
+L'interface passe sous 960 px sur la disposition téléphone (barre du bas, feuilles). L'activité réserve les barres système pour que cette barre ne passe pas sous la navigation du téléphone.
 
 ```sh
-pnpm tauri android init
-pnpm tauri ios init   # macOS + Xcode seulement
+pnpm tauri android build --apk --target aarch64 --target armv7 --target x86_64
 ```
 
-Puis coller les permissions et enregistrer les deux classes Kotlin.
+## iOS
+
+iOS n'est pas compilé. Un binaire installable exige un compte Apple Developer payant (certificat, profil de provisionnement, signature). `src-tauri/mobile/ios/Info.plist.snippet.xml` garde les clés pour un futur `pnpm tauri ios init` sur un Mac avec Xcode : `NSLocalNetworkUsageDescription`, `NSBonjourServices`, caméra, HTTP local. L'entitlement multicast iOS n'est délivré qu'avec ce compte.
 
 ## Tester
 
@@ -115,7 +111,7 @@ Cela lance les tests de format de l'interface et `cargo test --workspace`. Le te
 pnpm build
 ```
 
-Produit les installeurs de la plateforme courante via Tauri. Android et iOS se compilent avec `pnpm tauri android build` et `pnpm tauri ios build` une fois les cibles initialisées.
+Produit les installeurs de la plateforme courante via Tauri. Android : `pnpm tauri android build --apk`. iOS n'est pas compilé (compte Apple Developer payant).
 
 ## Installeurs (GitHub Actions)
 
@@ -123,8 +119,8 @@ Le workflow `.github/workflows/release.yml` compile des installeurs non signés 
 
 Deux déclencheurs :
 
-- **Actions → Installeurs → Run workflow.** L'entrée `platforms` vaut `windows` par défaut (NSIS et MSI x64 seulement, pour limiter les minutes). `linux`, `macos` ou `all` ajoutent les autres.
-- **Un tag `v*`** (par exemple `v0.1.0`) compile Windows, Linux et macOS, dépose les fichiers en artefacts, et les joint à une **release GitHub en brouillon**.
+- **Actions → Installeurs → Run workflow.** L'entrée `platforms` vaut `windows` par défaut (NSIS et MSI x64 seulement, pour limiter les minutes). `linux`, `macos`, `android` ou `all` ajoutent les autres. `all` comprend Android.
+- **Un tag `v*`** (par exemple `v0.1.0`) compile Windows, Linux, macOS et Android, dépose les fichiers en artefacts, et les joint à une **release GitHub en brouillon**.
 
 Le numéro dans le nom de fichier est la version de `apps/desktop-mobile/src-tauri/tauri.conf.json` (aujourd'hui `0.1.0`), pas le texte du tag. Aligner les deux avant de taguer.
 
@@ -134,14 +130,32 @@ Le numéro dans le nom de fichier est la version de `apps/desktop-mobile/src-tau
 | Windows MSI (sans règle de pare-feu) | `Pont_0.1.0_x64.msi` |
 | Linux AppImage | `Pont_0.1.0_amd64.AppImage` |
 | Linux deb | `Pont_0.1.0_amd64.deb` |
-| macOS Apple Silicon | `Pont_0.1.0_aarch64.dmg` |
-| macOS Intel | `Pont_0.1.0_x64.dmg` |
+| macOS universel (Apple Silicon et Intel) | `Pont_0.1.0_universal.dmg` |
+| Android (arm64-v8a, armeabi-v7a, x86_64) | `Pont_0.1.0_universal.apk` |
 
 Sur Windows, SmartScreen affiche un avertissement : **Informations complémentaires**, puis **Exécuter quand même**. L'installateur NSIS demande l'administrateur pour le pare-feu.
 
+### macOS
+
+L'image est universelle (`aarch64` + `x86_64`) et signée ad hoc (identité `-`), sans compte Apple Developer et sans notarisation. Gatekeeper bloque le premier lancement. Contournement : clic droit sur Pont dans le dossier Applications, puis **Ouvrir**. Ou, dans le Terminal :
+
+```sh
+xattr -dr com.apple.quarantine /Applications/Pont.app
+```
+
+Le premier lancement peut aussi demander d'accepter les connexions entrantes (serveur HTTPS) et l'accès au réseau local (découverte UDP `224.0.0.167:53317`). `Info.plist` contient `NSLocalNetworkUsageDescription`, `NSBonjourServices` (`_pont._tcp`, `_http._tcp`) et `NSAllowsLocalNetworking`. L'application n'est pas sandboxée : l'entitlement `com.apple.developer.networking.multicast` n'est pas appliqué. Il est noté dans `src-tauri/macos/multicast.entitlements` pour le jour où un profil de provisionnement existera. L'ajouter à une signature ad hoc empêche le lancement.
+
+### Linux
+
+L'AppImage a besoin des droits d'exécution : `chmod +x Pont_0.1.0_amd64.AppImage`. Le `.deb` dépend de WebKitGTK 4.1, déjà exigé à la compilation (`libwebkit2gtk-4.1-dev`, GTK 3, libsoup 3).
+
+### Android
+
+L'APK est universel. S'il n'est pas installé depuis le Play Store, Android demande d'autoriser les **sources inconnues** (ou « installer des applications inconnues » pour le navigateur ou le gestionnaire de fichiers). La signature utilise les secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` et `ANDROID_KEY_PASSWORD`. S'ils manquent, le workflow génère un keystore jetable : l'APK s'installe, ce n'est pas une signature de publication.
+
 ## Page publique
 
-`apps/landing` est un site Vite statique, en français. Le bouton de téléchargement suit le système du visiteur (Windows par défaut). macOS et Linux affichent **Bientôt** tant que le fichier n'est pas servi. Les liens pointent vers `/downloads/<fichier>`, lus depuis `apps/landing/downloads.json` (noms et version, sans changer le code).
+`apps/landing` est un site Vite statique, en français. Le bouton de téléchargement suit le système du visiteur (Windows, macOS, Linux ou Android ; Windows par défaut). Les liens pointent vers `/downloads/<fichier>`, lus depuis `apps/landing/downloads.json` (noms, notes d'installation et version). Une ligne reste **Bientôt** seulement si le fichier n'est pas servi.
 
 Les binaires ne sont pas dans git. Avant le déploiement, les copier dans `apps/landing/public/downloads/`. S'ils manquent, la page le dit au lieu d'ouvrir un lien cassé.
 
