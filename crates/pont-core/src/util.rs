@@ -149,6 +149,8 @@ pub fn guess_mime(file_name: &str) -> String {
     match ext.as_str() {
         "png" => "image/png",
         "jpg" | "jpeg" => "image/jpeg",
+        "heic" => "image/heic",
+        "heif" => "image/heif",
         "gif" => "image/gif",
         "webp" => "image/webp",
         "mp4" => "video/mp4",
@@ -247,30 +249,161 @@ fn private_rank(ip: Ipv4Addr) -> u8 {
     } else if a == 172 && (16..=31).contains(&b) {
         2
     } else if a == 169 && b == 254 {
-        3
+        6
     } else {
         4
     }
 }
 
-/// Choisit l'IPv4 locale à annoncer (préfère un réseau privé).
-pub fn pick_ipv4() -> Option<Ipv4Addr> {
-    let interfaces = if_addrs::get_if_addrs().ok()?;
-    let mut best: Option<(u8, Ipv4Addr)> = None;
+/// Carte visible par `if-addrs`, réduite à ce dont le choix d'adresse a besoin.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LanInterface {
+    pub name: String,
+    pub ip: Ipv4Addr,
+}
+
+/// Adresse que Pont annonce au téléphone et aux autres appareils.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SelectedIpv4 {
+    pub ip: Ipv4Addr,
+    pub name: String,
+    /// Vrai quand aucune carte physique n'était disponible (WSL, Hyper-V, VPN…).
+    pub virtual_adapter: bool,
+}
+
+pub fn is_usable_unicast(ip: Ipv4Addr) -> bool {
+    !ip.is_loopback() && !ip.is_unspecified() && !ip.is_broadcast() && !ip.is_multicast()
+}
+
+/// WSL, Hyper-V, Docker, VPN et autres cartes que le téléphone ne joint pas.
+pub fn is_virtual_adapter(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    const CONTAINS: &[&str] = &[
+        "wsl",
+        "hyper-v",
+        "hyperv",
+        "vethernet",
+        "virtualbox",
+        "vmware",
+        "vbox",
+        "docker",
+        "virbr",
+        "veth",
+        "vpn",
+        "nordlynx",
+        "nordvpn",
+        "wireguard",
+        "tailscale",
+        "zerotier",
+        "hamachi",
+        "bluetooth",
+        "loopback",
+        "isatap",
+        "teredo",
+        "npcap",
+        "radmin",
+        "utun",
+        "awdl",
+        "llw",
+        "ipsec",
+        "ppp",
+        "tunnel",
+        "virtual",
+        "bridge",
+    ];
+    if CONTAINS.iter().any(|needle| lower.contains(needle)) {
+        return true;
+    }
+    let compact: String = lower.chars().filter(|c| c.is_ascii_alphanumeric()).collect();
+    const PREFIXES: &[&str] = &["tun", "tap", "wg", "docker", "veth", "virbr", "br"];
+    PREFIXES.iter().any(|prefix| {
+        compact == *prefix
+            || compact.strip_prefix(prefix).is_some_and(|rest| {
+                rest.chars().next().is_some_and(|character| character.is_ascii_digit())
+            })
+    }) || lower.contains("br-")
+}
+
+fn wifi_penalty(name: &str) -> u16 {
+    let lower = name.to_ascii_lowercase();
+    if lower.contains("wi-fi")
+        || lower.contains("wifi")
+        || lower.contains("wlan")
+        || lower.contains("wlp")
+        || lower.contains("wireless")
+    {
+        0
+    } else {
+        1
+    }
+}
+
+/// Préfère le Wi-Fi ou Ethernet réel. Une carte virtuelle ne gagne que s'il n'y a rien d'autre.
+pub fn select_lan_ipv4_from(interfaces: &[LanInterface]) -> Option<SelectedIpv4> {
+    let mut best: Option<(u16, SelectedIpv4)> = None;
     for interface in interfaces {
-        let IpAddr::V4(ip) = interface.ip() else {
-            continue;
-        };
-        if ip.is_loopback() || ip.is_unspecified() || ip.is_broadcast() {
+        if !is_usable_unicast(interface.ip) {
             continue;
         }
-        let rank = private_rank(ip);
-        match best {
-            Some((current, _)) if current <= rank => {}
-            _ => best = Some((rank, ip)),
+        let virtual_adapter = is_virtual_adapter(&interface.name);
+        let score = u16::from(private_rank(interface.ip)) * 2
+            + wifi_penalty(&interface.name)
+            + if virtual_adapter { 50 } else { 0 };
+        let choice = SelectedIpv4 {
+            ip: interface.ip,
+            name: interface.name.clone(),
+            virtual_adapter,
+        };
+        match &best {
+            Some((current, _)) if *current <= score => {}
+            _ => best = Some((score, choice)),
         }
     }
-    best.map(|(_, ip)| ip)
+    best.map(|(_, choice)| choice)
+}
+
+pub fn ipv4_interfaces() -> Vec<LanInterface> {
+    if_addrs::get_if_addrs()
+        .ok()
+        .map(|interfaces| {
+            interfaces
+                .into_iter()
+                .filter_map(|interface| match interface.ip() {
+                    IpAddr::V4(ip) => Some(LanInterface {
+                        name: interface.name,
+                        ip,
+                    }),
+                    IpAddr::V6(_) => None,
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+pub fn select_lan_ipv4() -> Option<SelectedIpv4> {
+    select_lan_ipv4_from(&ipv4_interfaces())
+}
+
+/// Choisit l'IPv4 locale à annoncer (Wi-Fi ou Ethernet, pas WSL / Hyper-V / VPN si évitable).
+pub fn pick_ipv4() -> Option<Ipv4Addr> {
+    select_lan_ipv4().map(|choice| choice.ip)
+}
+
+/// Message affiché dans le partage navigateur quand l'adresse ne joindra pas un téléphone.
+pub fn lan_warning(choice: Option<&SelectedIpv4>) -> Option<String> {
+    match choice {
+        None => Some(
+            "Aucune adresse IPv4 locale. Le téléphone ne pourra pas ouvrir la page.".into(),
+        ),
+        Some(choice) if choice.virtual_adapter => Some(format!(
+            "L'adresse {} ({}) ressemble à une carte virtuelle (WSL, Hyper-V ou VPN). Le téléphone ne la joindra pas. Branchez le Wi-Fi ou désactivez cette carte.",
+            choice.ip, choice.name
+        )),
+        Some(choice) if choice.ip.is_link_local() => Some(
+            "Adresse lien-local (169.254…). Le Wi-Fi n'a pas donné d'adresse. Le téléphone ne joindra pas cette page.".into(),
+        ),
+        Some(_) => None,
+    }
 }
 
 pub fn slash24_hosts(ip: Ipv4Addr) -> Vec<Ipv4Addr> {
@@ -344,5 +477,88 @@ mod tests {
     fn chunk_size_stays_small() {
         assert!(STREAM_CHUNK_SIZE <= 64 * 1024);
         assert!(STREAM_CHUNK_SIZE >= 16 * 1024);
+    }
+
+    #[test]
+    fn lan_address_skips_virtual_adapters() {
+        let interfaces = vec![
+            LanInterface {
+                name: "vEthernet (WSL)".into(),
+                ip: Ipv4Addr::new(172, 31, 16, 1),
+            },
+            LanInterface {
+                name: "vEthernet (Default Switch)".into(),
+                ip: Ipv4Addr::new(172, 16, 0, 1),
+            },
+            LanInterface {
+                name: "Wi-Fi".into(),
+                ip: Ipv4Addr::new(192, 168, 1, 24),
+            },
+            LanInterface {
+                name: "NordLynx".into(),
+                ip: Ipv4Addr::new(10, 5, 0, 2),
+            },
+            LanInterface {
+                name: "Loopback Pseudo-Interface".into(),
+                ip: Ipv4Addr::new(127, 0, 0, 1),
+            },
+        ];
+        let choice = select_lan_ipv4_from(&interfaces).unwrap();
+        assert_eq!(choice.ip, Ipv4Addr::new(192, 168, 1, 24));
+        assert!(!choice.virtual_adapter);
+        assert!(lan_warning(Some(&choice)).is_none());
+    }
+
+    #[test]
+    fn wifi_beats_ethernet_on_the_same_rank() {
+        let interfaces = vec![
+            LanInterface {
+                name: "Ethernet".into(),
+                ip: Ipv4Addr::new(192, 168, 0, 10),
+            },
+            LanInterface {
+                name: "Wi-Fi".into(),
+                ip: Ipv4Addr::new(192, 168, 1, 20),
+            },
+        ];
+        let choice = select_lan_ipv4_from(&interfaces).unwrap();
+        assert_eq!(choice.name, "Wi-Fi");
+    }
+
+    #[test]
+    fn physical_ten_dot_beats_hyperv() {
+        let interfaces = vec![
+            LanInterface {
+                name: "vEthernet (WSL)".into(),
+                ip: Ipv4Addr::new(172, 22, 0, 1),
+            },
+            LanInterface {
+                name: "wlan0".into(),
+                ip: Ipv4Addr::new(10, 0, 0, 8),
+            },
+        ];
+        let choice = select_lan_ipv4_from(&interfaces).unwrap();
+        assert_eq!(choice.ip, Ipv4Addr::new(10, 0, 0, 8));
+    }
+
+    #[test]
+    fn only_virtual_adapter_is_flagged() {
+        let interfaces = vec![LanInterface {
+            name: "vEthernet (WSL)".into(),
+            ip: Ipv4Addr::new(172, 31, 16, 1),
+        }];
+        let choice = select_lan_ipv4_from(&interfaces).unwrap();
+        assert!(choice.virtual_adapter);
+        assert!(lan_warning(Some(&choice))
+            .unwrap()
+            .contains("carte virtuelle"));
+        assert!(is_virtual_adapter("docker0"));
+        assert!(is_virtual_adapter("tailscale0"));
+        assert!(is_virtual_adapter("utun3"));
+        assert!(is_virtual_adapter("wg0"));
+        assert!(is_virtual_adapter("br-7ac1"));
+        assert!(!is_virtual_adapter("Ethernet"));
+        assert!(!is_virtual_adapter("en0"));
+        assert!(!is_virtual_adapter("wlp3s0"));
     }
 }

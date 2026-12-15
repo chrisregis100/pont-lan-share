@@ -61,9 +61,16 @@ pub async fn start(node: &Arc<NodeInner>, paths: Vec<std::path::PathBuf>) -> Res
     let session_id = random_id();
     let listener = tokio::net::TcpListener::bind((Ipv4Addr::UNSPECIFIED, 0)).await?;
     let port = listener.local_addr()?.port();
-    let ip = node
-        .local_device()
-        .local_ip
+    // L'écoute est sur toutes les cartes. L'URL annoncée doit être le Wi-Fi
+    // ou Ethernet, pas WSL / Hyper-V / un VPN quand une vraie carte existe.
+    let choice = crate::util::select_lan_ipv4();
+    let lan_warning = crate::util::lan_warning(choice.as_ref());
+    if let Some(choice) = &choice {
+        *node.local_ip.write().unwrap_or_else(|error| error.into_inner()) = Some(choice.ip);
+    }
+    let ip = choice
+        .as_ref()
+        .map(|choice| choice.ip.to_string())
         .unwrap_or_else(|| "127.0.0.1".into());
     let url = format!("http://{ip}:{port}/s/{token}");
     let cancel = node.cancel.child_token();
@@ -73,6 +80,7 @@ pub async fn start(node: &Arc<NodeInner>, paths: Vec<std::path::PathBuf>) -> Res
         port,
         url,
         files,
+        lan_warning,
         cancel: cancel.clone(),
     };
     let info = runtime.info();

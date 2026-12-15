@@ -2,7 +2,8 @@
 <html lang="fr">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#4f46e5" />
     <title>Pont</title>
     <style>
       :root {
@@ -22,6 +23,8 @@
         --danger-soft: #fee2e2;
         --success: #16a34a;
         --success-soft: #dcfce7;
+        --warning: #d97706;
+        --warning-soft: #fef3c7;
       }
       * { box-sizing: border-box; }
       body {
@@ -30,8 +33,13 @@
         font-family: "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
         background: var(--canvas);
         color: var(--text);
+        -webkit-text-size-adjust: 100%;
       }
-      main { max-width: 440px; margin: 0 auto; padding: 20px 16px 40px; }
+      main {
+        max-width: 480px;
+        margin: 0 auto;
+        padding: max(16px, env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom));
+      }
       .card {
         background: var(--surface);
         border: 1px solid var(--border);
@@ -44,106 +52,145 @@
         display: grid; place-items: center; flex: none;
       }
       h1 { font-size: 16px; margin: 0; }
+      h2 { font-size: 17px; margin: 0 0 4px; }
       .sub { color: var(--sec); font-size: 13px; margin-top: 2px; }
       .badge {
         margin-left: auto; background: var(--success-soft); color: var(--success);
-        font-size: 12px; font-weight: 700; border-radius: 999px; padding: 6px 10px;
+        font-size: 12px; font-weight: 700; border-radius: 999px; padding: 6px 10px; white-space: nowrap;
       }
+      .badge.inline { display: inline-flex; margin: 12px 0 0; }
       .code { font-family: "JetBrains Mono", ui-monospace, monospace; letter-spacing: 0.08em; }
       .seg {
         display: flex; gap: 4px; padding: 4px; background: var(--surface2); border-radius: 12px; margin: 16px 0;
       }
       .seg button {
-        flex: 1; height: 38px; border: 0; border-radius: 9px; background: transparent;
-        font: inherit; font-weight: 700; color: var(--sec); cursor: pointer;
+        flex: 1; min-height: 44px; border: 0; border-radius: 9px; background: transparent;
+        font: inherit; font-size: 15px; font-weight: 700; color: var(--sec); cursor: pointer;
       }
       .seg button.on { background: white; color: var(--text); box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1); }
       .file {
-        display: flex; align-items: center; gap: 12px; padding: 10px 4px;
+        display: flex; align-items: center; gap: 12px; padding: 12px 0;
       }
       .file + .file { border-top: 1px solid var(--border); }
       .mark {
-        width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; flex: none;
-        background: var(--brand-soft); color: var(--brand); font-size: 12px; font-weight: 800;
+        width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; flex: none;
+        background: var(--brand-soft); color: var(--brand); font-size: 11px; font-weight: 800;
       }
       .grow { flex: 1; min-width: 0; }
-      .name { font-weight: 700; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      .meta { color: var(--muted); font-size: 12px; font-weight: 600; }
-      button.primary, a.primary {
+      .name { font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .meta { color: var(--muted); font-size: 13px; font-weight: 600; }
+      button.primary, a.primary, a.dl {
         display: flex; align-items: center; justify-content: center; gap: 8px;
-        width: 100%; height: 52px; margin-top: 14px; border: 0; border-radius: 12px;
-        background: var(--brand); color: white; font: inherit; font-weight: 700; text-decoration: none;
-        box-shadow: 0 6px 16px rgba(79, 70, 229, 0.25); cursor: pointer;
+        width: 100%; min-height: 52px; margin-top: 12px; border: 0; border-radius: 14px;
+        background: var(--brand); color: white; font: inherit; font-size: 16px; font-weight: 700;
+        text-decoration: none; box-shadow: 0 6px 16px rgba(79, 70, 229, 0.25); cursor: pointer;
       }
-      .drop {
-        border: 1.5px dashed var(--border-strong); border-radius: 16px; padding: 22px 12px;
-        text-align: center; color: var(--sec); background: white;
+      a.dl { width: auto; min-height: 44px; margin: 0; padding: 0 14px; border-radius: 12px; box-shadow: none; flex: none; }
+      button.primary:disabled { opacity: 0.45; cursor: default; box-shadow: none; }
+      .pick {
+        position: relative; display: block; border: 1.5px dashed var(--border-strong); border-radius: 16px;
+        padding: 18px 14px; text-align: center; color: var(--sec); background: white; margin-top: 10px;
+        min-height: 76px;
       }
-      .drop strong { display: block; color: var(--text); margin-bottom: 4px; }
-      .bar { height: 8px; background: var(--surface2); border-radius: 999px; overflow: hidden; margin-top: 8px; }
-      .bar > div { height: 100%; width: 0; background: var(--brand); }
-      .note {
-        margin-top: 18px; color: var(--sec); font-size: 13px; line-height: 1.45;
-        background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 12px;
+      .pick strong { display: block; color: var(--text); margin-bottom: 4px; font-size: 16px; }
+      .pick input {
+        position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px;
       }
-      .x { border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 18px; }
-      .err { color: var(--danger); font-size: 13px; font-weight: 600; }
-      .hidden { display: none; }
+      .bar { height: 10px; background: var(--surface2); border-radius: 999px; overflow: hidden; margin-top: 8px; }
+      .bar > div { height: 100%; width: 0; background: var(--brand); transition: width 0.15s linear; }
+      .note, .warn, .errbox {
+        margin-top: 16px; font-size: 14px; line-height: 1.45; border-radius: 14px; padding: 12px 14px;
+      }
+      .note { color: var(--sec); background: var(--surface); border: 1px solid var(--border); }
+      .warn { color: #92400e; background: var(--warning-soft); border: 1px solid #fde68a; }
+      .errbox { color: var(--danger); background: var(--danger-soft); border: 1px solid #fecaca; font-weight: 600; }
+      .x {
+        border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 22px;
+        width: 44px; height: 44px; border-radius: 12px;
+      }
+      .err { color: var(--danger); font-size: 14px; font-weight: 600; min-height: 1.2em; }
+      .hidden { display: none !important; }
+      .host { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 12px; letter-spacing: 0; color: var(--sec); word-break: break-all; }
     </style>
   </head>
   <body>
     <main>
-      <section class="card head">
-        <div class="logo" aria-hidden="true">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M10 13a5 5 0 0 0 7.5.5l1-1a5 5 0 0 0-7-7l-1 1" stroke-linecap="round"/>
-            <path d="M14 11a5 5 0 0 0-7.5-.5l-1 1a5 5 0 0 0 7 7l1-1" stroke-linecap="round"/>
-          </svg>
-        </div>
-        <div>
-          <h1 id="title">Pont</h1>
-          <div class="sub">Code <span class="code" id="code">----</span> · réseau local</div>
-        </div>
-        <div class="badge">Sans installation</div>
-      </section>
-
-      <div class="seg" role="tablist">
-        <button id="tab-receive" class="on" type="button">Recevoir</button>
-        <button id="tab-send" type="button">Envoyer</button>
-      </div>
-
-      <section id="panel-receive" class="card">
-        <h2 id="offer" style="font-size:17px;margin:0 0 4px">Fichiers proposés</h2>
-        <div class="meta" id="offer-meta"></div>
-        <div id="offer-list"></div>
-        <button class="primary" id="download-all" type="button">Tout télécharger</button>
-      </section>
-
-      <section id="panel-send" class="card hidden">
-        <label class="drop">
-          <strong>Choisir des fichiers</strong>
-          Photos, vidéos, documents…
-          <input id="picker" type="file" multiple hidden />
-        </label>
-        <div class="meta" id="picked-meta" style="margin-top:12px"></div>
-        <div id="picked-list"></div>
-        <div id="progress-wrap" class="hidden">
-          <div style="display:flex;justify-content:space-between;font-weight:700;font-size:14px">
-            <span>Envoi en cours</span><span id="percent">0 %</span>
+      <section class="card">
+        <div class="head">
+          <div class="logo" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M10 13a5 5 0 0 0 7.5.5l1-1a5 5 0 0 0-7-7l-1 1" stroke-linecap="round"/>
+              <path d="M14 11a5 5 0 0 0-7.5-.5l-1 1a5 5 0 0 0 7 7l1-1" stroke-linecap="round"/>
+            </svg>
           </div>
-          <div class="bar"><div id="bar"></div></div>
-          <p class="meta" id="wait">En attente d'acceptation sur l'appareil si la confirmation est activée.</p>
+          <div class="grow">
+            <h1 id="title">Pont</h1>
+            <div class="sub">Code <span class="code" id="code">----</span> · réseau local</div>
+          </div>
         </div>
-        <p class="err" id="send-error"></p>
-        <button class="primary" id="send" type="button">Envoyer</button>
+        <div class="badge inline">Sans installation</div>
       </section>
 
-      <p class="note" id="foot">Cette page est servie sur votre réseau local. Aucun compte, aucune installation.</p>
+      <p class="host" id="host-line"></p>
+
+      <section id="net-error" class="errbox hidden" role="alert"></section>
+
+      <div id="app">
+        <div class="seg" role="tablist">
+          <button id="tab-receive" class="on" type="button">Recevoir</button>
+          <button id="tab-send" type="button">Envoyer</button>
+        </div>
+
+        <section id="panel-receive" class="card">
+          <h2 id="offer">Fichiers proposés</h2>
+          <div class="meta" id="offer-meta"></div>
+          <div id="offer-list"></div>
+          <button class="primary" id="download-all" type="button">Tout télécharger</button>
+          <p class="meta" id="ios-hint">Sur iPhone, si le fichier s’affiche au lieu de s’enregistrer, touchez Partager puis « Enregistrer dans Fichiers ».</p>
+        </section>
+
+        <section id="panel-send" class="card hidden">
+          <label class="pick">
+            <strong>Photos et vidéos</strong>
+            Depuis la pellicule, plusieurs à la fois
+            <input id="picker-media" type="file" accept="image/*,video/*,.heic,.heif,.mov,.mp4" multiple />
+          </label>
+          <label class="pick">
+            <strong>Autres fichiers</strong>
+            Documents, archives…
+            <input id="picker-any" type="file" multiple />
+          </label>
+          <div class="meta" id="picked-meta" style="margin-top:12px"></div>
+          <div id="picked-list"></div>
+          <div id="progress-wrap" class="hidden">
+            <div style="display:flex;justify-content:space-between;font-weight:700;font-size:15px;gap:12px">
+              <span id="progress-label">Envoi en cours</span><span id="percent">0 %</span>
+            </div>
+            <div class="bar" aria-hidden="true"><div id="bar"></div></div>
+            <p class="meta" id="progress-bytes"></p>
+            <p class="meta" id="wait">Restez sur cette page. Un gros fichier part en flux, sans être chargé en entier.</p>
+          </div>
+          <p class="err" id="send-error" role="alert"></p>
+          <button class="primary" id="send" type="button">Envoyer</button>
+        </section>
+
+        <p class="note" id="foot">Cette page est servie sur votre réseau local. Aucun compte, aucune installation.</p>
+        <p class="warn" id="trouble">
+          Même Wi-Fi que l’ordinateur, pas un réseau invité. Un réseau « client isolé » empêche le téléphone de joindre le PC.
+          Le pare-feu Windows doit autoriser Pont (l’installateur ajoute la règle). Si la page ne s’ouvre pas, l’adresse affichée sur le PC doit être celle du réseau local (souvent 192.168…), pas une carte virtuelle (WSL, Hyper-V, VPN).
+        </p>
+      </div>
     </main>
     <script>
       const token = location.pathname.split("/").filter(Boolean)[1] || "";
       const base = "/s/" + encodeURIComponent(token);
-      const state = { files: [], picked: [], alias: "Pont", ask: true };
+      const state = { files: [], picked: [], alias: "Pont", ask: true, offline: false };
+
+      const hostLine = document.getElementById("host-line");
+      hostLine.textContent = location.host ? "Ouvert sur " + location.host : "";
+      if (location.hostname === "127.0.0.1" || location.hostname === "localhost") {
+        showNetError("Cette adresse est celle de l’ordinateur lui-même. Sur le téléphone, scannez le QR affiché par Pont : n’ouvrez pas 127.0.0.1.");
+      }
 
       const receiveBtn = document.getElementById("tab-receive");
       const sendBtn = document.getElementById("tab-send");
@@ -152,6 +199,8 @@
         document.getElementById("panel-send").classList.toggle("hidden", which !== "send");
         receiveBtn.classList.toggle("on", which === "receive");
         sendBtn.classList.toggle("on", which === "send");
+        receiveBtn.setAttribute("aria-selected", which === "receive" ? "true" : "false");
+        sendBtn.setAttribute("aria-selected", which === "send" ? "true" : "false");
       }
       receiveBtn.addEventListener("click", () => show("receive"));
       sendBtn.addEventListener("click", () => show("send"));
@@ -167,6 +216,20 @@
         return text + " " + units[unit];
       }
 
+      const NET_ERROR = "Le téléphone n’atteint pas l’ordinateur. Les deux appareils doivent être sur le même Wi-Fi. Un réseau invité ou isolé empêche les appareils de se parler, et le pare-feu Windows doit autoriser Pont.";
+
+      function showNetError(message) {
+        state.offline = true;
+        const box = document.getElementById("net-error");
+        box.textContent = message || NET_ERROR;
+        box.classList.remove("hidden");
+      }
+
+      function clearNetError() {
+        state.offline = false;
+        document.getElementById("net-error").classList.add("hidden");
+      }
+
       function renderOffer() {
         const list = document.getElementById("offer-list");
         list.replaceChildren();
@@ -174,14 +237,16 @@
         document.getElementById("offer").textContent = state.alias + " vous propose";
         document.getElementById("offer-meta").textContent = state.files.length
           ? state.files.length + " fichier" + (state.files.length > 1 ? "s" : "") + " · " + formatBytes(total)
-          : "Aucun fichier proposé. Vous pouvez en envoyer.";
+          : "Aucun fichier proposé. Passez sur Envoyer pour transmettre une photo.";
+        document.getElementById("download-all").classList.toggle("hidden", state.files.length < 2);
         document.getElementById("download-all").disabled = state.files.length === 0;
         for (const file of state.files) {
           const row = document.createElement("div");
           row.className = "file";
           const mark = document.createElement("div");
           mark.className = "mark";
-          mark.textContent = file.fileName.split(".").pop().slice(0, 3).toUpperCase();
+          const ext = (file.fileName.split(".").pop() || "fic").slice(0, 3).toUpperCase();
+          mark.textContent = ext;
           const grow = document.createElement("div");
           grow.className = "grow";
           const name = document.createElement("div");
@@ -192,9 +257,10 @@
           meta.textContent = formatBytes(file.size);
           grow.append(name, meta);
           const link = document.createElement("a");
+          link.className = "dl";
           link.href = base + "/api/files/" + encodeURIComponent(file.id);
-          link.download = file.fileName;
-          link.textContent = "↓";
+          link.setAttribute("download", file.fileName);
+          link.textContent = "Télécharger";
           link.setAttribute("aria-label", "Télécharger " + file.fileName);
           row.append(mark, grow, link);
           list.append(row);
@@ -204,28 +270,28 @@
       function renderPicked() {
         const list = document.getElementById("picked-list");
         list.replaceChildren();
-        const total = state.picked.reduce((sum, file) => sum + file.size, 0);
+        const total = state.picked.reduce((sum, item) => sum + item.file.size, 0);
         document.getElementById("picked-meta").textContent = state.picked.length
-          ? state.picked.length + " fichier" + (state.picked.length > 1 ? "s" : "") + " choisis · " + formatBytes(total)
+          ? state.picked.length + " fichier" + (state.picked.length > 1 ? "s" : "") + " · " + formatBytes(total)
           : "";
         document.getElementById("send").textContent = "Envoyer à " + state.alias;
-        state.picked.forEach((file, index) => {
+        state.picked.forEach((item, index) => {
           const row = document.createElement("div");
           row.className = "file";
           const grow = document.createElement("div");
           grow.className = "grow";
           const name = document.createElement("div");
           name.className = "name";
-          name.textContent = file.name;
+          name.textContent = item.file.name;
           const meta = document.createElement("div");
           meta.className = "meta";
-          meta.textContent = formatBytes(file.size);
+          meta.textContent = formatBytes(item.file.size);
           grow.append(name, meta);
           const remove = document.createElement("button");
           remove.type = "button";
           remove.className = "x";
           remove.textContent = "×";
-          remove.setAttribute("aria-label", "Retirer " + file.name);
+          remove.setAttribute("aria-label", "Retirer " + item.file.name);
           remove.addEventListener("click", () => {
             state.picked.splice(index, 1);
             renderPicked();
@@ -235,13 +301,35 @@
         });
       }
 
+      function addFiles(list) {
+        for (const file of Array.from(list || [])) {
+          const key = file.name + ":" + file.size + ":" + file.lastModified;
+          if (state.picked.some((item) => item.key === key)) continue;
+          state.picked.push({ key, file });
+        }
+        renderPicked();
+      }
+
       async function load() {
-        const response = await fetch(base + "/api/manifest");
-        if (!response.ok) {
-          document.getElementById("offer").textContent = "Lien invalide ou expiré";
-          document.getElementById("foot").textContent = "Rouvrez Pont sur l'autre appareil et scannez un nouveau QR.";
+        let response;
+        try {
+          response = await fetch(base + "/api/manifest", { cache: "no-store" });
+        } catch {
+          showNetError(NET_ERROR);
+          document.getElementById("offer").textContent = "Ordinateur injoignable";
           return;
         }
+        if (response.status === 401 || response.status === 404) {
+          document.getElementById("offer").textContent = "Lien invalide ou expiré";
+          document.getElementById("foot").textContent = "Rouvrez « Partager via navigateur » sur l’ordinateur et scannez un nouveau QR.";
+          document.getElementById("download-all").disabled = true;
+          return;
+        }
+        if (!response.ok) {
+          showNetError(NET_ERROR);
+          return;
+        }
+        clearNetError();
         const manifest = await response.json();
         state.alias = manifest.alias || "Pont";
         state.ask = Boolean(manifest.askConfirmation);
@@ -253,41 +341,66 @@
         renderPicked();
       }
 
-      document.getElementById("download-all").addEventListener("click", () => {
+      async function downloadAll() {
         for (const file of state.files) {
           const link = document.createElement("a");
           link.href = base + "/api/files/" + encodeURIComponent(file.id);
-          link.download = file.fileName;
+          link.setAttribute("download", file.fileName);
+          document.body.append(link);
           link.click();
+          link.remove();
+          await new Promise((resolve) => setTimeout(resolve, 700));
         }
-      });
+      }
+      document.getElementById("download-all").addEventListener("click", () => { void downloadAll(); });
 
-      document.getElementById("picker").addEventListener("change", (event) => {
-        state.picked = Array.from(event.target.files || []);
-        renderPicked();
+      document.getElementById("picker-media").addEventListener("change", (event) => {
+        addFiles(event.target.files);
+        event.target.value = "";
+      });
+      document.getElementById("picker-any").addEventListener("change", (event) => {
+        addFiles(event.target.files);
+        event.target.value = "";
       });
 
       document.getElementById("send").addEventListener("click", () => {
         const error = document.getElementById("send-error");
         error.textContent = "";
         if (!state.picked.length) {
-          error.textContent = "Choisissez au moins un fichier.";
+          error.textContent = "Choisissez au moins une photo, une vidéo ou un fichier.";
           return;
         }
         const body = new FormData();
-        for (const file of state.picked) body.append("files", file, file.name);
+        for (const item of state.picked) body.append("files", item.file, item.file.name);
         const request = new XMLHttpRequest();
+        request.timeout = 0;
         const wrap = document.getElementById("progress-wrap");
         wrap.classList.remove("hidden");
+        document.getElementById("send").disabled = true;
+        const wait = document.getElementById("wait");
+        wait.textContent = "Restez sur cette page. Le fichier part en flux.";
         request.upload.onprogress = (event) => {
-          if (!event.lengthComputable) return;
+          if (!event.lengthComputable) {
+            document.getElementById("percent").textContent = "…";
+            document.getElementById("progress-bytes").textContent = formatBytes(event.loaded) + " envoyés";
+            return;
+          }
           const percent = Math.round((event.loaded / event.total) * 100);
           document.getElementById("percent").textContent = percent + " %";
           document.getElementById("bar").style.width = percent + "%";
+          document.getElementById("progress-bytes").textContent = formatBytes(event.loaded) + " / " + formatBytes(event.total);
+          if (percent >= 100) {
+            document.getElementById("progress-label").textContent = "Transmis";
+            wait.textContent = state.ask
+              ? "Acceptez l’envoi sur " + state.alias + " si une confirmation est demandée."
+              : "Enregistrement sur " + state.alias + "…";
+          }
         };
         request.onload = () => {
+          document.getElementById("send").disabled = false;
           if (request.status >= 200 && request.status < 300) {
-            document.getElementById("wait").textContent = "Envoyé. Les fichiers sont sur " + state.alias + ".";
+            clearNetError();
+            wait.textContent = "Envoyé. Les fichiers sont sur " + state.alias + ".";
             state.picked = [];
             renderPicked();
             return;
@@ -296,18 +409,38 @@
             error.textContent = "Envoi refusé sur " + state.alias + ".";
             return;
           }
+          if (request.status === 409) {
+            error.textContent = state.alias + " reçoit déjà un envoi. Réessayez dans un instant.";
+            return;
+          }
+          if (request.status === 0) {
+            showNetError(NET_ERROR);
+            error.textContent = "Connexion perdue.";
+            return;
+          }
           error.textContent = "Envoi impossible (" + request.status + ").";
         };
         request.onerror = () => {
+          document.getElementById("send").disabled = false;
+          showNetError(NET_ERROR);
           error.textContent = "La connexion avec " + state.alias + " a été perdue.";
         };
+        request.ontimeout = request.onerror;
         request.open("POST", base + "/api/upload");
         request.send(body);
       });
 
-      load().catch(() => {
-        document.getElementById("offer").textContent = "Page indisponible";
-      });
+      window.addEventListener("offline", () => showNetError(NET_ERROR));
+      load().catch(() => showNetError(NET_ERROR));
+      setInterval(() => {
+        if (document.visibilityState === "hidden") return;
+        fetch(base + "/api/manifest", { cache: "no-store" })
+          .then((response) => {
+            if (response.ok) clearNetError();
+            else if (response.status !== 401 && response.status !== 404) showNetError(NET_ERROR);
+          })
+          .catch(() => showNetError(NET_ERROR));
+      }, 8000);
     </script>
   </body>
 </html>

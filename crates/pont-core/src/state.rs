@@ -63,6 +63,7 @@ pub struct BrowserRuntime {
     pub port: u16,
     pub url: String,
     pub files: Vec<SharedDiskFile>,
+    pub lan_warning: Option<String>,
     pub cancel: CancellationToken,
 }
 
@@ -73,6 +74,7 @@ impl BrowserRuntime {
             port: self.port,
             session_id: self.session_id.clone(),
             url: self.url.clone(),
+            lan_warning: self.lan_warning.clone(),
             files: self
                 .files
                 .iter()

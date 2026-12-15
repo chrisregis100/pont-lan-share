@@ -231,6 +231,9 @@ async fn browser_share_downloads_and_accepts_an_upload() {
         .await
         .unwrap();
     assert!(page.contains("Sans installation"));
+    assert!(page.contains("Photos et vidéos"));
+    assert!(page.contains("Même Wi-Fi"));
+    assert!(page.contains("réseau invité"));
 
     let form = reqwest::multipart::Form::new().part(
         "files",

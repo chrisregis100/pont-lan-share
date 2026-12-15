@@ -28,12 +28,21 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "publisher": "Régis KIKI",
+    "shortDescription": "Transfert de fichiers sur le réseau local",
+    "longDescription": "Pont envoie des fichiers entre vos appareils, sur le même Wi-Fi, sans Internet et sans compte.",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "windows": {
+      "nsis": {
+        "installMode": "perMachine",
+        "installerHooks": "./windows/hooks.nsh"
+      }
+    }
   }
 }

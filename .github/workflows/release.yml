@@ -1,0 +1,153 @@
+# Installeurs Pont. Non signés.
+# workflow_dispatch : Windows seul par défaut (minutes Actions d'un dépôt privé).
+# Tag v* : Windows, Linux et macOS, plus une release GitHub en brouillon.
+#
+# Noms d'artefacts (version = tauri.conf.json) :
+#   Pont_<version>_x64-setup.exe
+#   Pont_<version>_x64.msi
+#   Pont_<version>_amd64.AppImage
+#   Pont_<version>_amd64.deb
+#   Pont_<version>_aarch64.dmg
+#   Pont_<version>_x64.dmg
+name: Installeurs
+
+on:
+  workflow_dispatch:
+    inputs:
+      platforms:
+        description: Plateformes à compiler
+        type: choice
+        options:
+          - windows
+          - linux
+          - macos
+          - all
+        default: windows
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pont-installeurs-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  matrix:
+    name: Choisir les plateformes
+    runs-on: ubuntu-latest
+    outputs:
+      include: ${{ steps.set.outputs.include }}
+    steps:
+      - id: set
+        env:
+          EVENT: ${{ github.event_name }}
+          PLATFORMS: ${{ github.event.inputs.platforms }}
+        run: |
+          python3 - << 'PY'
+          import json, os
+          rows = [
+              {
+                  "label": "Windows x64",
+                  "family": "windows",
+                  "os": "windows-latest",
+                  "target": "x86_64-pc-windows-msvc",
+                  "bundles": "nsis,msi",
+              },
+              {
+                  "label": "Linux x64",
+                  "family": "linux",
+                  "os": "ubuntu-22.04",
+                  "target": "x86_64-unknown-linux-gnu",
+                  "bundles": "appimage,deb",
+              },
+              {
+                  "label": "macOS Apple Silicon",
+                  "family": "macos",
+                  "os": "macos-latest",
+                  "target": "aarch64-apple-darwin",
+                  "bundles": "dmg",
+              },
+              {
+                  "label": "macOS Intel",
+                  "family": "macos",
+                  "os": "macos-latest",
+                  "target": "x86_64-apple-darwin",
+                  "bundles": "dmg",
+              },
+          ]
+          event = os.environ["EVENT"]
+          choice = os.environ.get("PLATFORMS") or "windows"
+          if event == "push" or choice == "all":
+              picked = rows
+          else:
+              picked = [row for row in rows if row["family"] == choice] or [rows[0]]
+          path = os.environ["GITHUB_OUTPUT"]
+          with open(path, "a", encoding="utf-8") as handle:
+              handle.write("include=" + json.dumps(picked) + "\n")
+          PY
+
+  build:
+    name: ${{ matrix.label }}
+    needs: matrix
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(needs.matrix.outputs.include) }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Dépendances Linux
+        if: matrix.family == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev librsvg2-dev patchelf
+          sudo apt-get install -y libayatana-appindicator3-dev || sudo apt-get install -y libappindicator3-dev
+
+      - name: Dépendances JavaScript
+        run: pnpm install --frozen-lockfile
+
+      - name: Compiler les installeurs
+        uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: apps/desktop-mobile
+          tauriScript: pnpm tauri
+          args: --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
+          uploadWorkflowArtifacts: true
+          uploadUpdaterJson: false
+          uploadUpdaterSignatures: false
+          workflowArtifactNamePattern: "[name]_[version]_[arch][setup][ext]"
+          releaseAssetNamePattern: "[name]_[version]_[arch][setup][ext]"
+          tagName: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+          releaseName: Pont ${{ github.ref_name }}
+          releaseDraft: true
+          releaseBody: |
+            Installeurs non signés de Pont ${{ github.ref_name }}.
+            Le numéro dans le nom de fichier est la version de l'application (tauri.conf.json), pas le libellé du tag.
+
+            - Windows : Pont_<version>_x64-setup.exe (NSIS, règle de pare-feu) et Pont_<version>_x64.msi (sans règle de pare-feu).
+            - Linux : Pont_<version>_amd64.AppImage et Pont_<version>_amd64.deb.
+            - macOS : Pont_<version>_aarch64.dmg (Apple Silicon) et Pont_<version>_x64.dmg (Intel).
+
+            Windows SmartScreen : Informations complémentaires, puis Exécuter quand même.
+            L'installateur NSIS demande les droits administrateur pour autoriser Pont dans le pare-feu (TCP et UDP 53317, et le programme, dont le port HTTP du partage navigateur).
