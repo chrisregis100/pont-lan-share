@@ -5,7 +5,8 @@
       "os": "windows",
       "filename": "Pont_0.1.0_x64-setup.exe",
       "label": "Windows",
-      "detail": "Installateur 64 bits"
+      "detail": "Installateur 64 bits",
+      "sizeLabel": "3,9 Mo"
     },
     {
       "os": "macos",

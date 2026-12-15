@@ -20,11 +20,17 @@ function svg(size: number, children: ReactNode) {
   );
 }
 
-export function IconLink({ size = 20 }: IconProps) {
-  return svg(size, <>
-    <path d="M10 13a5 5 0 0 0 7.5.5l1-1a5 5 0 0 0-7-7l-1 1" />
-    <path d="M14 11a5 5 0 0 0-7.5-.5l-1 1a5 5 0 0 0 7 7l1-1" />
-  </>);
+export function PontMark({ width = 20 }: { width?: number }) {
+  const height = (width * 17) / 24;
+  return (
+    <svg width={width} height={height} viewBox="0 -1 24 17" aria-hidden="true">
+      <g fill="#F3EEE7">
+        <path d="M4.8 16L0 16L0 12A12 12 0 0 1 8.71 0.46L9.87 5.12A7.2 7.2 0 0 0 4.8 12Z" />
+        <path d="M14.13 5.12L15.29 0.46A12 12 0 0 1 24 12L24 16L19.2 16L19.2 12A7.2 7.2 0 0 0 14.13 5.12Z" />
+      </g>
+      <path fill="#FF7433" d="M10.65 4.93L9.24 -0.7A13 13 0 0 1 14.76 -0.7L13.35 4.93A7.2 7.2 0 0 0 10.65 4.93Z" />
+    </svg>
+  );
 }
 
 export function IconSend({ size = 20 }: IconProps) {
