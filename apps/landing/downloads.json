@@ -14,7 +14,7 @@
       "filename": "Pont_0.1.0_universal.dmg",
       "label": "macOS",
       "detail": "Apple Silicon et Intel",
-      "sizeLabel": "—",
+      "sizeLabel": "9,6 Mo",
       "installNote": "Image disque universelle, non signée. Au premier lancement : clic droit sur Pont, puis Ouvrir. Ou, dans le Terminal : xattr -dr com.apple.quarantine /Applications/Pont.app"
     },
     {
@@ -22,7 +22,7 @@
       "filename": "Pont_0.1.0_amd64.AppImage",
       "label": "Linux",
       "detail": "AppImage 64 bits",
-      "sizeLabel": "—",
+      "sizeLabel": "84,1 Mo",
       "installNote": "Rendez l’AppImage exécutable : chmod +x Pont_0.1.0_amd64.AppImage, puis lancez-le.",
       "also": [
         {

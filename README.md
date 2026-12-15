@@ -127,7 +127,7 @@ Le numéro dans le nom de fichier est la version de `apps/desktop-mobile/src-tau
 | Artefact | Fichier |
 | --- | --- |
 | Windows NSIS (pare-feu inclus) | `Pont_0.1.0_x64-setup.exe` |
-| Windows MSI (sans règle de pare-feu) | `Pont_0.1.0_x64.msi` |
+| Windows MSI (sans règle de pare-feu) | `Pont_0.1.0_x64_en-US.msi` |
 | Linux AppImage | `Pont_0.1.0_amd64.AppImage` |
 | Linux deb | `Pont_0.1.0_amd64.deb` |
 | macOS universel (Apple Silicon et Intel) | `Pont_0.1.0_universal.dmg` |

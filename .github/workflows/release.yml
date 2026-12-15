@@ -5,7 +5,7 @@
 #
 # Noms d'artefacts (version = tauri.conf.json) :
 #   Pont_<version>_x64-setup.exe
-#   Pont_<version>_x64.msi
+#   Pont_<version>_x64_en-US.msi
 #   Pont_<version>_amd64.AppImage
 #   Pont_<version>_amd64.deb
 #   Pont_<version>_universal.dmg
@@ -173,7 +173,7 @@ jobs:
             Installeurs de Pont ${{ github.ref_name }}.
             Le numéro dans le nom de fichier est la version de l'application (tauri.conf.json), pas le libellé du tag.
 
-            - Windows : Pont_<version>_x64-setup.exe (NSIS, règle de pare-feu) et Pont_<version>_x64.msi (sans règle de pare-feu).
+            - Windows : Pont_<version>_x64-setup.exe (NSIS, règle de pare-feu) et Pont_<version>_x64_en-US.msi (sans règle de pare-feu).
             - Linux : Pont_<version>_amd64.AppImage et Pont_<version>_amd64.deb.
             - macOS : Pont_<version>_universal.dmg (Apple Silicon et Intel, signature ad hoc, non notarisée).
             - Android : Pont_<version>_universal.apk (arm64-v8a, armeabi-v7a, x86_64).
@@ -199,14 +199,25 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - uses: android-actions/setup-android@v3
-
       - name: SDK Android et NDK
         run: |
-          yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager "platform-tools" "platforms;android-37.0" "build-tools;37.0.0" "ndk;${NDK_VERSION}"
-          echo "NDK_HOME=${ANDROID_HOME}/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
-          echo "JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
+          set -euo pipefail
+          SDK="/usr/local/lib/android/sdk"
+          if [ ! -d "$SDK" ]; then
+            echo "SDK Android absent de l'image." >&2
+            exit 1
+          fi
+          MANAGER="$(find "$SDK/cmdline-tools" -type f -name sdkmanager | sort | tail -n 1)"
+          if [ -z "$MANAGER" ]; then
+            echo "sdkmanager introuvable." >&2
+            exit 1
+          fi
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          yes | "$MANAGER" --licenses >/dev/null || true
+          "$MANAGER" "platform-tools" "platforms;android-37.0" "build-tools;37.0.0" "ndk;${NDK_VERSION}"
+          echo "NDK_HOME=$SDK/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
+          echo "$SDK/platform-tools" >> "$GITHUB_PATH"
 
       - uses: pnpm/action-setup@v4
         with:
