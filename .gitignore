@@ -1,0 +1,10 @@
+node_modules/
+dist/
+dist-ssr/
+target/
+.DS_Store
+*.local
+.idea/
+*.log
+apps/desktop-mobile/src-tauri/gen/schemas/
+.pnpm-store/

@@ -1,0 +1,19 @@
+<!--
+  Clés à ajouter dans le Info.plist généré par `pnpm tauri ios init`.
+  Cette initialisation a besoin de Xcode, donc d'un Mac : elle n'est pas
+  lancée sur la machine Linux qui a produit ce dépôt.
+-->
+<key>NSLocalNetworkUsageDescription</key>
+<string>Pont cherche les appareils proches sur votre réseau local pour envoyer et recevoir des fichiers. Rien n'est envoyé sur Internet.</string>
+<key>NSBonjourServices</key>
+<array>
+  <string>_pont._tcp</string>
+  <string>_http._tcp</string>
+</array>
+<key>NSCameraUsageDescription</key>
+<string>Pont utilise l'appareil photo pour scanner le QR code d'un autre appareil.</string>
+<key>NSAppTransportSecurity</key>
+<dict>
+  <key>NSAllowsLocalNetworking</key>
+  <true/>
+</dict>

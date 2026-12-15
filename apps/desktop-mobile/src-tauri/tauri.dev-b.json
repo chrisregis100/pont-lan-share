@@ -1,0 +1,8 @@
+{
+  "productName": "Pont B",
+  "identifier": "app.pont.local.b",
+  "build": {
+    "devUrl": "http://localhost:1421",
+    "beforeDevCommand": "pnpm exec vite --port 1421 --strictPort"
+  }
+}

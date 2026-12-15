@@ -1,0 +1,15 @@
+{
+  "name": "pont",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Pont — transfert de fichiers sur le réseau local",
+  "packageManager": "pnpm@10.33.4",
+  "scripts": {
+    "tauri": "pnpm --dir apps/desktop-mobile tauri",
+    "dev": "pnpm --dir apps/desktop-mobile tauri dev",
+    "test": "pnpm --dir apps/desktop-mobile test && cargo test --workspace",
+    "test:rust": "cargo test --workspace",
+    "test:web": "pnpm --dir apps/desktop-mobile test",
+    "build": "pnpm --dir apps/desktop-mobile tauri build"
+  }
+}
