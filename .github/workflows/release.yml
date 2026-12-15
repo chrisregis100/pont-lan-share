@@ -28,10 +28,6 @@ on:
   push:
     tags:
       - "v*"
-    # Déclenchement temporaire : le jeton de l'agent ne peut pas faire
-    # workflow_dispatch. Retiré une fois le run platforms=all vert.
-    branches:
-      - cursor/desktop-mobile-installers-f4c9
 
 permissions:
   contents: write
