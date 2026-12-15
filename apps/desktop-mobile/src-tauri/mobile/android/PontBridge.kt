@@ -188,7 +188,7 @@ object PontBridge {
         val resolver = context.contentResolver
         val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
             ?: return "error:MediaStore a refusé le fichier"
-        try {
+        return try {
             val output = resolver.openOutputStream(uri)
                 ?: return abandon(resolver, uri, "error:écriture MediaStore impossible")
             output.use { stream ->
