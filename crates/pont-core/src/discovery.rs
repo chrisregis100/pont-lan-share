@@ -14,7 +14,9 @@ use tokio::net::UdpSocket;
 use crate::client::probe_peer;
 use crate::protocol::{DeviceAnnouncement, MULTICAST_ADDR, DEFAULT_PORT};
 use crate::state::NodeInner;
-use crate::util::{current_ssid, pick_ipv4};
+use crate::util::{
+    current_ssid, is_usable_unicast, is_virtual_adapter, pick_ipv4, select_lan_ipv4,
+};
 
 pub async fn run(node: Arc<NodeInner>) {
     let socket = match bind_multicast(node.multicast_port) {
@@ -142,13 +144,54 @@ fn handle_packet(node: &Arc<NodeInner>, bytes: &[u8], address: SocketAddr) {
 fn bind_multicast(port: u16) -> std::io::Result<UdpSocket> {
     let socket = Socket::new(Domain::IPV4, Type::DGRAM, Some(Protocol::UDP))?;
     socket.set_reuse_address(true)?;
+    // `SO_REUSEPORT` n'existe pas sous Windows. `SO_REUSEADDR` suffit pour
+    // partager le port multicast ; une seconde instance y est moins fiable.
     #[cfg(unix)]
     socket.set_reuse_port(true)?;
     socket.set_multicast_loop_v4(true)?;
     let address = SocketAddrV4::new(Ipv4Addr::UNSPECIFIED, port);
     socket.bind(&socket2::SockAddr::from(address))?;
-    socket.join_multicast_v4(&Ipv4Addr::new(224, 0, 0, 167), &Ipv4Addr::UNSPECIFIED)?;
+    // Sans interface explicite, Windows envoie le multicast par la carte par
+    // défaut, souvent WSL ou Hyper-V. On épingle la carte du réseau local.
+    if let Some(choice) = select_lan_ipv4() {
+        if !choice.virtual_adapter {
+            let _ = socket.set_multicast_if_v4(&choice.ip);
+        }
+    }
+    if !join_lan_groups(&socket) {
+        socket.join_multicast_v4(&Ipv4Addr::new(224, 0, 0, 167), &Ipv4Addr::UNSPECIFIED)?;
+    }
     socket.set_nonblocking(true)?;
     let standard: std::net::UdpSocket = socket.into();
     UdpSocket::from_std(standard)
+}
+
+/// Rejoint `224.0.0.167` sur chaque carte physique. Retourne faux si aucune
+/// jointure n'a réussi (l'appelant retombe alors sur l'interface par défaut).
+fn join_lan_groups(socket: &Socket) -> bool {
+    let interfaces = crate::util::ipv4_interfaces();
+    let physical: Vec<_> = interfaces
+        .iter()
+        .filter(|interface| {
+            is_usable_unicast(interface.ip) && !is_virtual_adapter(&interface.name)
+        })
+        .collect();
+    let chosen: Vec<_> = if physical.is_empty() {
+        interfaces
+            .iter()
+            .filter(|interface| is_usable_unicast(interface.ip))
+            .collect()
+    } else {
+        physical
+    };
+    let mut joined = false;
+    for interface in chosen {
+        if socket
+            .join_multicast_v4(&Ipv4Addr::new(224, 0, 0, 167), &interface.ip)
+            .is_ok()
+        {
+            joined = true;
+        }
+    }
+    joined
 }

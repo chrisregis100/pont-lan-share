@@ -129,6 +129,8 @@ pub struct BrowserSessionInfo {
     pub session_id: String,
     pub url: String,
     pub files: Vec<SharedFileInfo>,
+    /// Présent quand l'adresse du QR n'est pas joignable depuis un téléphone.
+    pub lan_warning: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

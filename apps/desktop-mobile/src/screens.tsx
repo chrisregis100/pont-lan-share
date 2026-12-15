@@ -187,7 +187,7 @@ export function SendDesktop() {
           <button type="button" className="dcard" onClick={() => void pont.shareBrowser()}>
             <span className="mark t-teal"><IconGlobe /></span>
             <span className="grow">
-              <span className="bs" style={{ display: "block" }}>Navigateur (QR)</span>
+              <span className="bs" style={{ display: "block" }}>Partager via navigateur</span>
               <span className="cap muted">Sans installation</span>
             </span>
           </button>
@@ -242,7 +242,7 @@ export function SendMobile() {
         <button type="button" className="btn sm b-outline" style={{ flex: 1 }} onClick={() => pont.setPage("scan")}>Scanner un QR</button>
       </div>
       <button type="button" className="card" onClick={() => void pont.shareBrowser()} style={{ textAlign: "left" }}>
-        <div className="bs">Partager via le navigateur</div>
+        <div className="bs">Partager via navigateur</div>
         <div className="cap sec">L’autre appareil n’a rien à installer</div>
       </button>
       <button type="button" className="btn b-ghost" onClick={() => pont.setPage("direct")}>Pas de Wi-Fi commun ? Créer une connexion directe</button>
@@ -322,7 +322,7 @@ export function PickScreen() {
         ))}
         <button type="button" className="dcard" onClick={() => void pont.shareBrowser()}>
           <span className="mark t-teal"><IconGlobe /></span>
-          <span className="grow"><span className="bs" style={{ display: "block" }}>Navigateur (via QR)</span><span className="cap muted">Sans installation</span></span>
+          <span className="grow"><span className="bs" style={{ display: "block" }}>Partager via navigateur</span><span className="cap muted">Sans installation</span></span>
         </button>
       </div>
       {chosen ? (
@@ -353,7 +353,7 @@ export function ReceiveView() {
         </div>
         <p className="body sec">Les demandes apparaissent ici. Comparez le code de l’expéditeur avant d’accepter.</p>
       </div>
-      <button type="button" className="btn b-primary" onClick={() => void pont.shareBrowser()}>Recevoir depuis un navigateur</button>
+      <button type="button" className="btn b-primary" onClick={() => void pont.shareBrowser()}>Partager via navigateur</button>
     </div>
   );
 }
@@ -853,34 +853,60 @@ export function DirectScreen() {
 export function BrowserDialog() {
   const pont = usePont();
   const [image, setImage] = useState("");
+  const [copied, setCopied] = useState(false);
+  const url = pont.browser?.url ?? "";
   useEffect(() => {
-    if (!pont.browser) return;
-    void QRCode.toDataURL(pont.browser.url, { margin: 1, width: 180, color: { dark: "#0F172A", light: "#FFFFFF" } }).then(setImage);
-  }, [pont.browser]);
+    if (!url) return;
+    let cancelled = false;
+    void QRCode.toDataURL(url, {
+      margin: 2,
+      width: 320,
+      errorCorrectionLevel: "H",
+      color: { dark: "#0F172A", light: "#FFFFFF" },
+    }).then((value) => {
+      if (!cancelled) setImage(value);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [url]);
   if (!pont.browser) return null;
   const session = pont.browser;
+  const handleCopy = () => {
+    const done = () => {
+      setCopied(true);
+      pont.showToast("Adresse copiée");
+    };
+    if (!navigator.clipboard?.writeText) {
+      pont.showToast("Sélectionnez l’adresse pour la copier.");
+      return;
+    }
+    void navigator.clipboard.writeText(session.url).then(done).catch(() => pont.showToast("Sélectionnez l’adresse pour la copier."));
+  };
   return (
-    <div className="scrim" role="dialog" aria-modal="true" aria-label="Partager via le navigateur">
+    <div className="scrim" role="dialog" aria-modal="true" aria-label="Partager via navigateur">
       <div className="dialog wide">
         <div className="row between">
           <div>
-            <h2 className="hd">Partager via le navigateur</h2>
-            <p className="cap sec">Pour un appareil où Pont n’est pas installé</p>
+            <h2 className="hd">Partager via navigateur</h2>
+            <p className="cap sec">Pour un téléphone où Pont n’est pas installé</p>
           </div>
           <button type="button" className="ib" aria-label="Fermer" onClick={() => void pont.stopBrowser()}><IconX size={16} /></button>
         </div>
-        <div className="row" style={{ gap: 20, alignItems: "flex-start", flexWrap: "wrap" }}>
-          <div className="qrbox">{image ? <img src={image} width={180} height={180} alt="QR du lien navigateur" /> : null}</div>
-          <div className="grow stack" style={{ gap: 8 }}>
-            <div className="cap">Ou saisissez cette adresse dans le navigateur</div>
-            <div className="mono" style={{ wordBreak: "break-all" }}>{session.url}</div>
-            <p className="cap sec"><strong>Recevoir :</strong> la page propose les fichiers que vous partagez, à télécharger.</p>
-            <p className="cap sec"><strong>Envoyer :</strong> la page permet aussi d’envoyer des fichiers vers cet ordinateur.</p>
-          </div>
+        <div className="stack" style={{ alignItems: "center", gap: 8 }}>
+          <div className="qrbox qr-scan">{image ? <img src={image} width={280} height={280} alt="QR à scanner avec le téléphone" /> : <div style={{ width: 280, height: 280 }} />}</div>
+          <p className="cap sec" style={{ textAlign: "center", margin: 0 }}>Tenez le téléphone à une vingtaine de centimètres. Le fond blanc aide le scan.</p>
         </div>
+        <label className="field">
+          <span>Adresse, si le QR ne passe pas</span>
+          <input className="input url-field" readOnly value={session.url} aria-label="Adresse du partage" onFocus={(event) => event.currentTarget.select()} />
+        </label>
+        <button type="button" className="btn b-outline" onClick={handleCopy}>{copied ? "Adresse copiée" : "Copier l’adresse"}</button>
+        {session.lanWarning ? <p className="note n-warning">{session.lanWarning}</p> : null}
         <div className="slabel">Fichiers proposés au navigateur</div>
-        {session.files.length === 0 ? <p className="cap muted">Aucun fichier proposé. L’autre appareil peut quand même vous en envoyer.</p> : session.files.map((file) => <FileLine key={file.id} name={file.fileName} detail={formatBytes(file.size)} />)}
-        <p className="note n-neutral">Le lien ne fonctionne que sur le même réseau local. Fermez ce panneau pour le désactiver.</p>
+        {session.files.length === 0 ? <p className="cap muted">Aucun fichier proposé. Le téléphone peut quand même vous en envoyer.</p> : session.files.map((file) => <FileLine key={file.id} name={file.fileName} detail={formatBytes(file.size)} />)}
+        <p className="cap sec"><strong>Recevoir :</strong> la page propose ces fichiers. <strong>Envoyer :</strong> le téléphone peut aussi déposer des photos et des vidéos ici.</p>
+        <p className="note n-neutral">Même Wi-Fi que le téléphone. Un réseau invité ou isolé (isolation des clients) bloque la page. Sur Windows, l’installateur ajoute une règle de pare-feu pour Pont : sans elle, la découverte et cette page restent silencieuses. L’adresse doit être celle du réseau local (souvent 192.168…), pas une carte virtuelle (WSL, Hyper-V, VPN). Fermez ce panneau pour couper le lien.</p>
         <div className="actions">
           <button type="button" className="btn b-secondary" onClick={() => void pont.pickFiles()}>Choisir d’autres fichiers</button>
           <button type="button" className="btn b-primary" onClick={() => void pont.shareBrowser()}>Mettre à jour</button>

@@ -1,0 +1,23 @@
+{
+  "version": "0.1.0",
+  "files": [
+    {
+      "os": "windows",
+      "filename": "Pont_0.1.0_x64-setup.exe",
+      "label": "Windows",
+      "detail": "Installateur 64 bits"
+    },
+    {
+      "os": "macos",
+      "filename": "Pont_0.1.0_aarch64.dmg",
+      "label": "macOS",
+      "detail": "Apple Silicon"
+    },
+    {
+      "os": "linux",
+      "filename": "Pont_0.1.0_amd64.AppImage",
+      "label": "Linux",
+      "detail": "AppImage 64 bits"
+    }
+  ]
+}

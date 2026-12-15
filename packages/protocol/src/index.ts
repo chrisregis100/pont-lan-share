@@ -107,6 +107,8 @@ export interface BrowserSessionInfo {
   sessionId: string;
   url: string;
   files: SharedFileInfo[];
+  /** Renseigné si l'adresse du QR n'est pas joignable depuis un téléphone. */
+  lanWarning: string | null;
 }
 
 export interface HotspotStep {

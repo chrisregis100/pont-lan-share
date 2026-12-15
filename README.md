@@ -21,6 +21,7 @@ Pas dans cette version : dossiers entiers, presse-papiers, code PIN, favoris, re
 apps/desktop-mobile     application Tauri v2 (Windows, macOS, Linux, Android, iOS)
   src/                  interface React + TypeScript
   src-tauri/            commandes Tauri, qui délèguent à pont-core
+apps/landing            page publique statique (Vite), téléchargement des installeurs
 crates/pont-core        réseau, TLS, découverte, historique (sans Tauri)
 packages/protocol       types TypeScript partagés avec l'interface
 packages/web-share      page servie aux navigateurs du réseau local
@@ -76,7 +77,7 @@ Variables lues au démarrage de l'application :
 | `PONT_HTTPS_PORT` | Port du serveur HTTPS (53317 par défaut, puis les ports suivants s'il est pris) |
 | `PONT_NO_MULTICAST=1` | Coupe les annonces UDP |
 
-Pare-feu : au premier envoi, le système demande d'autoriser Pont sur le réseau local. Sur Windows, `scripts/windows-firewall.ps1` ouvre le TCP du port HTTPS et l'UDP 53317.
+Pare-feu : l'installateur Windows NSIS (`Pont_<version>_x64-setup.exe`) demande les droits administrateur et ajoute trois règles entrantes, retirées à la désinstallation : le programme Pont (tous les ports, dont la page navigateur), TCP 53317 et UDP 53317. Le profil est `any`, pour qu'un Wi-Fi classé Public ne bloque pas l'échange. Le `.msi` ne pose pas ces règles. Sans l'installateur NSIS, lancer `scripts/windows-firewall.ps1` dans PowerShell administrateur (`-Exe` pour la règle du programme).
 
 ## Android et iOS
 
@@ -115,6 +116,55 @@ pnpm build
 ```
 
 Produit les installeurs de la plateforme courante via Tauri. Android et iOS se compilent avec `pnpm tauri android build` et `pnpm tauri ios build` une fois les cibles initialisées.
+
+## Installeurs (GitHub Actions)
+
+Le workflow `.github/workflows/release.yml` compile des installeurs non signés avec `tauri-apps/tauri-action`.
+
+Deux déclencheurs :
+
+- **Actions → Installeurs → Run workflow.** L'entrée `platforms` vaut `windows` par défaut (NSIS et MSI x64 seulement, pour limiter les minutes). `linux`, `macos` ou `all` ajoutent les autres.
+- **Un tag `v*`** (par exemple `v0.1.0`) compile Windows, Linux et macOS, dépose les fichiers en artefacts, et les joint à une **release GitHub en brouillon**.
+
+Le numéro dans le nom de fichier est la version de `apps/desktop-mobile/src-tauri/tauri.conf.json` (aujourd'hui `0.1.0`), pas le texte du tag. Aligner les deux avant de taguer.
+
+| Artefact | Fichier |
+| --- | --- |
+| Windows NSIS (pare-feu inclus) | `Pont_0.1.0_x64-setup.exe` |
+| Windows MSI (sans règle de pare-feu) | `Pont_0.1.0_x64.msi` |
+| Linux AppImage | `Pont_0.1.0_amd64.AppImage` |
+| Linux deb | `Pont_0.1.0_amd64.deb` |
+| macOS Apple Silicon | `Pont_0.1.0_aarch64.dmg` |
+| macOS Intel | `Pont_0.1.0_x64.dmg` |
+
+Sur Windows, SmartScreen affiche un avertissement : **Informations complémentaires**, puis **Exécuter quand même**. L'installateur NSIS demande l'administrateur pour le pare-feu.
+
+## Page publique
+
+`apps/landing` est un site Vite statique, en français. Le bouton de téléchargement suit le système du visiteur (Windows par défaut). macOS et Linux affichent **Bientôt** tant que le fichier n'est pas servi. Les liens pointent vers `/downloads/<fichier>`, lus depuis `apps/landing/downloads.json` (noms et version, sans changer le code).
+
+Les binaires ne sont pas dans git. Avant le déploiement, les copier dans `apps/landing/public/downloads/`. S'ils manquent, la page le dit au lieu d'ouvrir un lien cassé.
+
+```sh
+pnpm install
+pnpm --dir apps/landing build
+```
+
+La sortie est `apps/landing/dist`.
+
+Vercel : **Root Directory** `apps/landing`, framework Vite, commande `pnpm build`, dossier `dist`. Le dépôt est un workspace pnpm : laisser Vercel installer depuis le lockfile de la racine. Copier les installeurs dans `public/downloads/` avant le build, pour qu'ils suivent dans `dist/downloads/`.
+
+## Essai avec un téléphone
+
+Sans installer Pont sur le téléphone.
+
+1. Installer Pont sur le PC (NSIS). Accepter SmartScreen et l'administrateur.
+2. Mettre le PC et le téléphone sur le **même Wi-Fi**. Pas le réseau invité, pas un réseau qui isole les appareils.
+3. Dans Pont : **Partager via navigateur**. Un grand QR et l'adresse s'affichent. L'adresse doit être celle du réseau local (souvent `192.168…`). Si Pont a dû prendre une carte WSL, Hyper-V ou VPN, le panneau le dit.
+4. Scanner le QR avec l'appareil photo du téléphone.
+5. **Recevoir** : télécharger un fichier proposé par le PC. **Envoyer** : Photos et vidéos, depuis la pellicule (plusieurs fichiers, une vidéo volumineuse part en flux, avec la progression). Accepter sur le PC si la confirmation est demandée.
+
+Si la page ne s'ouvre pas, ou si le téléphone affiche que l'ordinateur est injoignable : même Wi-Fi, pas d'isolation des clients, pare-feu (l'installateur NSIS, ou `scripts/windows-firewall.ps1` en administrateur).
 
 ## Ce qui est volontairement un squelette
 
