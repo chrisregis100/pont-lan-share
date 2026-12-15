@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import downloads from "../downloads.json";
 import sprite from "./sprite.svg?raw";
 
@@ -386,50 +386,23 @@ function DownloadLink({
   className: string;
   children: ReactNode;
 }) {
-  const [isWaiting, setIsWaiting] = useState(false);
-  const hasStarted = useRef(false);
-  const ready = presence === "ready" && file.filename.length > 0;
   const missing = presence === "missing" || file.filename.length === 0;
+  const href = missing ? undefined : downloadUrl(file.filename);
+  const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (!href) event.preventDefault();
+  };
 
-  useEffect(() => {
-    if (!isWaiting || !ready || hasStarted.current) return;
-    hasStarted.current = true;
-    const anchor = document.createElement("a");
-    anchor.href = downloadUrl(file.filename);
-    anchor.download = "";
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-    setIsWaiting(false);
-  }, [file.filename, isWaiting, ready]);
-
-  if (missing) {
-    return (
-      <button type="button" className={className} disabled aria-disabled="true">
-        {children}
-      </button>
-    );
-  }
-  if (ready && !isWaiting) {
-    return (
-      <a className={className} href={downloadUrl(file.filename)} download>
-        {children}
-      </a>
-    );
-  }
-  const handleClick = () => setIsWaiting(true);
   return (
-    <button
-      type="button"
-      className={isWaiting ? `${className} is-pending` : className}
-      aria-busy={isWaiting}
+    <a
+      className={className}
+      href={href}
+      download={href ? "" : undefined}
+      aria-disabled={missing ? true : undefined}
+      tabIndex={missing ? -1 : undefined}
       onClick={handleClick}
     >
       {children}
-      <span className="visually-hidden" aria-live="polite">
-        {isWaiting ? "Vérification du fichier…" : ""}
-      </span>
-    </button>
+    </a>
   );
 }
 
