@@ -1,7 +1,8 @@
 """Voussoir arch geometry shared by the logo and the page.
 
 Angles: theta = 0 at the left springing, 90 at the crown, 180 at the right springing.
-Screen coordinates (y down). Joints have constant width (parallel offsets of radial lines).
+Screen coordinates (y down). Joints have constant width (parallel offsets of radial lines),
+including the springing joint between the arch and split piers.
 """
 import math
 
@@ -30,6 +31,7 @@ def joints(n, key_deg):
 def stones(cx, cy, R, r, L, n, key_deg, joint, proud_out=0.0, proud_in=0.0, split_legs=False):
     """Return list of dicts {d, key, kind} describing every stone of the arch."""
     h = joint / 2
+    split = split_legs and L > 0
     js = joints(n, key_deg)
     bounds = [0.0] + js + [180.0]
     out = []
@@ -39,13 +41,13 @@ def stones(cx, cy, R, r, L, n, key_deg, joint, proud_out=0.0, proud_in=0.0, spli
         Ro = R + (proud_out if is_key else 0)
         ri = r - (proud_in if is_key else 0)
         first, last = i == 0, i == len(bounds) - 2
-        if first:
+        if first and not split:
             B = (cx - Ro, cy)
             A = (cx - ri, cy)
         else:
             A = _pt(cx, cy, a, ri, h)
             B = _pt(cx, cy, a, Ro, h)
-        if last:
+        if last and not split:
             C = (cx + Ro, cy)
             D = (cx + ri, cy)
         else:
@@ -63,10 +65,9 @@ def stones(cx, cy, R, r, L, n, key_deg, joint, proud_out=0.0, proud_in=0.0, spli
             d = (f"M{f(A[0])} {f(A[1])}L{f(B[0])} {f(B[1])}A{f(Ro)} {f(Ro)} 0 0 1 {f(C[0])} {f(C[1])}"
                  f"L{f(D[0])} {f(D[1])}A{f(ri)} {f(ri)} 0 0 0 {f(A[0])} {f(A[1])}Z")
         out.append({"d": d, "key": is_key, "kind": "voussoir"})
-    if split_legs and L > 0:
-        g = joint
-        out.append({"d": f"M{f(cx-R)} {f(cy+g/2)}H{f(cx-r)}V{f(cy+L)}H{f(cx-R)}Z", "key": False, "kind": "leg"})
-        out.append({"d": f"M{f(cx+r)} {f(cy+g/2)}H{f(cx+R)}V{f(cy+L)}H{f(cx+r)}Z", "key": False, "kind": "leg"})
+    if split:
+        out.append({"d": f"M{f(cx-R)} {f(cy+h)}H{f(cx-r)}V{f(cy+L)}H{f(cx-R)}Z", "key": False, "kind": "leg"})
+        out.append({"d": f"M{f(cx+r)} {f(cy+h)}H{f(cx+R)}V{f(cy+L)}H{f(cx+r)}Z", "key": False, "kind": "leg"})
     return out
 
 
