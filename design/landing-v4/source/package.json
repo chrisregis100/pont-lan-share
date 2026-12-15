@@ -1,0 +1,12 @@
+{
+  "name": "pont-landing-v4-design",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "python3 build.py",
+    "render": "node render.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.66.0"
+  }
+}

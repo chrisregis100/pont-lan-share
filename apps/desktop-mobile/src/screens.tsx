@@ -24,8 +24,8 @@ import {
   IconFolder,
   IconGlobe,
   IconInbox,
-  IconLink,
   IconQr,
+  PontMark,
   IconSearch,
   IconSend,
   IconSettings,
@@ -39,7 +39,7 @@ import {
 export function BootScreen({ error }: { error: string | null }) {
   return (
     <div className="hero" style={{ minHeight: "100%" }}>
-      <div className="welcome-logo"><IconLink size={40} /></div>
+      <div className="welcome-logo"><PontMark width={52} /></div>
       <h1 className="ti">Pont</h1>
       <p className="body sec">{error ?? "Ouverture de Pont…"}</p>
     </div>
@@ -55,7 +55,7 @@ export function WelcomeScreen() {
   return (
     <div className="page" style={{ maxWidth: 480, margin: "0 auto", justifyContent: "center" }}>
       <div className="hero">
-        <div className="welcome-logo"><IconLink size={42} /></div>
+        <div className="welcome-logo"><PontMark width={56} /></div>
         <h1 className="disp">Bienvenue sur Pont</h1>
         <p className="body sec">
           Envoyez fichiers, photos et texte entre vos appareils, directement sur votre réseau local, sans Internet.
@@ -205,7 +205,7 @@ export function SendMobile() {
       <header>
         <div className="row between">
           <div className="row" style={{ gap: 10 }}>
-            <span className="logo-sm"><IconLink size={18} /></span>
+            <span className="logo-sm"><PontMark width={20} /></span>
             <strong>Pont</strong>
           </div>
           {wifiChip(pont.device?.ssid)}
@@ -934,7 +934,7 @@ export function SideNav() {
   return (
     <aside className="side">
       <div className="brand">
-        <span className="blogo"><IconLink size={18} /></span>
+        <span className="blogo"><PontMark width={20} /></span>
         <div>
           <strong>Pont</strong>
           <div className="cap muted">réseau local</div>

@@ -71,6 +71,9 @@ importers:
 
   apps/landing:
     dependencies:
+      '@fontsource/inter-tight':
+        specifier: ^5.2.8
+        version: 5.3.1
       '@fontsource/jetbrains-mono':
         specifier: ^5.2.8
         version: 5.3.1
@@ -84,9 +87,6 @@ importers:
         specifier: ^19.1.0
         version: 19.3.1(react@19.3.1)
     devDependencies:
-      '@tailwindcss/vite':
-        specifier: ^4.2.4
-        version: 4.3.5(vite@8.4.3(@types/node@26.6.12)(jiti@2.7.0))
       '@types/react':
         specifier: ^19.1.8
         version: 19.3.4
@@ -96,9 +96,6 @@ importers:
       '@vitejs/plugin-react':
         specifier: ^6.0.2
         version: 6.3.1(vite@8.4.3(@types/node@26.6.12)(jiti@2.7.0))
-      tailwindcss:
-        specifier: ^4.2.4
-        version: 4.3.5
       typescript:
         specifier: ~6.0.3
         version: 6.0.3
@@ -109,6 +106,9 @@ importers:
   packages/protocol: {}
 
 packages:
+
+  '@fontsource/inter-tight@5.3.1':
+    resolution: {integrity: sha512-q809I3p/tzwdSKadHK0D9KL8euYuqtomY6pzW8i/0m34pLyvqY63VstSocaAiZHnHU4Zkr/sPPBpE8z2rkqSYQ==}
 
   '@fontsource/jetbrains-mono@5.3.1':
     resolution: {integrity: sha512-3OfoLKmS/+uhTMWUhJRlrzkw/1L0fFQ76nMa6KEa4XooF2vI1h8kFIf2G7LOt9GMiYnXWHBfFKwDjrpjqy/5bQ==}
@@ -774,6 +774,8 @@ packages:
     engines: {node: '>=8'}
 
 snapshots:
+
+  '@fontsource/inter-tight@5.3.1': {}
 
   '@fontsource/jetbrains-mono@5.3.1': {}
 

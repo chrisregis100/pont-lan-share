@@ -1,6 +1,6 @@
 import type { Peer } from "@pont/protocol";
 import { fileBadge, fileTone, formatBytes } from "../lib/format";
-import { IconGlobe, IconMonitor, IconPhone } from "./icons";
+import { IconGlobe, IconMonitor, IconPhone, PontMark } from "./icons";
 
 export function DeviceGlyph({ type, size = 20 }: { type: string; size?: number }) {
   if (type === "mobile") return <IconPhone size={size} />;
@@ -63,7 +63,7 @@ export function Radar({ spinning }: { spinning: boolean }) {
       <span className="ring r1" />
       {spinning ? <span className="sweep" /> : null}
       <span className="logo">
-        <IconMonitor size={28} />
+        <PontMark width={36} />
       </span>
     </div>
   );

@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import downloads from "../downloads.json";
+import sprite from "./sprite.svg?raw";
 
 type Os = "windows" | "macos" | "linux";
-type Visitor = Os | "other";
 type Presence = "checking" | "ready" | "missing";
 
 interface DownloadFile {
@@ -10,232 +10,448 @@ interface DownloadFile {
   filename: string;
   label: string;
   detail: string;
+  sizeLabel?: string;
 }
 
 const FILES = downloads.files as DownloadFile[];
-const VERSION = downloads.version;
 
-const STEPS = [
-  {
-    title: "Installez Pont sur le PC",
-    body: "Téléchargez l’installateur Windows. SmartScreen prévient que l’application n’est pas signée : Informations complémentaires, puis Exécuter quand même. Acceptez la demande d’administrateur : elle ouvre le pare-feu.",
-  },
-  {
-    title: "Même Wi-Fi",
-    body: "Le téléphone et le PC doivent être sur le même réseau. Un Wi-Fi invité, ou un réseau qui isole les appareils, bloque l’échange.",
-  },
-  {
-    title: "Ouvrez Partager via navigateur",
-    body: "Dans Pont, sur l’écran Envoyer, choisissez Partager via navigateur. Un grand QR et une adresse s’affichent.",
-  },
-  {
-    title: "Scannez le QR",
-    body: "L’appareil photo du téléphone suffit. Aucune application à installer. La page s’ouvre dans le navigateur.",
-  },
-  {
-    title: "Envoyez une photo dans les deux sens",
-    body: "Depuis le téléphone : Envoyer, puis Photos et vidéos. Depuis le PC : les fichiers proposés se téléchargent sur le téléphone.",
-  },
-];
+interface Platform {
+  os: Os | null;
+  label: string;
+  icon: "windows" | "monitor" | "phone";
+}
 
-const FAQ = [
-  {
-    q: "Faut-il Internet ?",
-    a: "Non. Pont ne parle qu’au réseau local. Pas de compte, pas de serveur extérieur.",
-  },
-  {
-    q: "Le téléphone doit-il avoir l’application ?",
-    a: "Non pour un essai. Partager via navigateur ouvre une page sur le téléphone : envoi depuis la pellicule et téléchargement.",
-  },
-  {
-    q: "Pourquoi la page ne s’ouvre pas ?",
-    a: "Le plus souvent, les deux appareils ne sont pas sur le même Wi-Fi, le réseau invité isole les clients, ou le pare-feu Windows bloque Pont. L’adresse du QR doit être celle du réseau local (souvent 192.168…), pas une carte virtuelle comme WSL, Hyper-V ou un VPN.",
-  },
-  {
-    q: "Windows affiche un avertissement",
-    a: "L’installateur n’est pas signé. Cliquez Informations complémentaires, puis Exécuter quand même. Ce n’est pas un défaut du fichier.",
-  },
-  {
-    q: "macOS et Linux ?",
-    a: "Les images sont prévues. Tant que le fichier n’est pas déposé sur cette page, le bouton indique Bientôt.",
-  },
+const PLATFORMS: Platform[] = [
+  { os: "windows", label: "Windows", icon: "windows" },
+  { os: "macos", label: "macOS", icon: "monitor" },
+  { os: "linux", label: "Linux", icon: "monitor" },
+  { os: null, label: "Android", icon: "phone" },
 ];
 
 export function App() {
-  const visitor = useVisitorOs();
   const presence = usePresence();
-  const primary = visitor === "macos" || visitor === "linux" ? visitor : "windows";
-  const secondary = FILES.filter((file) => file.os !== primary);
+  const windows = fileFor("windows");
+  const shotRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const wrap = shotRef.current;
+    if (!wrap) return;
+    const fit = () => {
+      const nativeWidth = Number.parseFloat(getComputedStyle(wrap).getPropertyValue("--nw")) || 1200;
+      wrap.style.setProperty("--s", String(Math.min(1, wrap.clientWidth / nativeWidth)));
+    };
+    const observer = new ResizeObserver(fit);
+    observer.observe(wrap);
+    fit();
+    return () => observer.disconnect();
+  }, []);
 
   return (
-    <div className="min-h-screen">
-      <header className="mx-auto flex max-w-5xl items-center justify-between px-5 py-5">
-        <a href="#telecharger" className="flex items-center gap-3 text-ink no-underline">
-          <Logo />
-          <span className="text-lg font-bold tracking-tight">Pont</span>
+    <>
+      <div className="sprite-host" dangerouslySetInnerHTML={{ __html: sprite }} />
+      <header className="wrap nav">
+        <a className="nav-logo" href="#" aria-label="Pont, accueil">
+          <Wordmark />
         </a>
-        <span className="font-mono text-xs font-semibold tracking-widest text-sec">A3F1</span>
+        <nav className="nav-links" aria-label="Sections">
+          <a href="#fonctionnalites">Fonctionnalités</a>
+          <a href="#comment">Comment ça marche</a>
+        </nav>
+        <a className="btn btn-primary btn-sm" href="#telecharger">Télécharger</a>
       </header>
 
       <main>
-        <section id="telecharger" className="mx-auto max-w-5xl px-5 pb-16 pt-6 md:pt-12">
-          <div className="grid items-center gap-10 md:grid-cols-[1.3fr_0.7fr]">
-            <div>
-              <p className="mb-4 inline-flex items-center gap-2 rounded-full bg-teal-soft px-3 py-1 text-sm font-semibold text-teal">
-                <span className="size-2 rounded-full bg-teal" aria-hidden="true" />
-                Réseau local · sans compte
-              </p>
-              <h1 className="m-0 max-w-xl text-4xl font-bold leading-tight tracking-tight text-ink md:text-5xl">
-                Envoyez des fichiers entre vos appareils, sur le même Wi-Fi.
-              </h1>
-              <p className="mt-4 max-w-lg text-lg leading-relaxed text-sec">
-                Sans Internet. Sans compte. Pont relie le PC et le téléphone directement, chez vous.
-              </p>
-              <div className="mt-8 flex flex-col items-stretch gap-3 sm:items-start">
-                <DownloadButton file={fileFor(primary)} presence={presence[primary] ?? "checking"} prominent />
-                <div className="flex flex-col gap-2 sm:flex-row">
-                  {secondary.map((file) => (
-                    <DownloadButton key={file.os} file={file} presence={presence[file.os] ?? "checking"} prominent={false} />
-                  ))}
-                </div>
-                <p className="m-0 text-sm text-sec">Version {VERSION} · licence MIT · installateur non signé</p>
+        <section className="hero wrap" aria-labelledby="hero-title">
+          <div className="hero-head">
+            <h1 id="hero-title">Tes fichiers,<br /> d’un appareil à&nbsp;l’autre.</h1>
+            <div className="hero-side">
+              <p className="hero-lede">Envoie des fichiers entre téléphone, PC et navigateur sur le même réseau local. Sans internet, sans compte, sans câble.</p>
+              <div className="hero-cta">
+                <DownloadLink file={windows} presence={presence.windows} className="btn btn-primary">
+                  <Glyph id="windows" className="win-glyph" viewBox="0 0 16 16" />
+                  Télécharger pour Windows
+                </DownloadLink>
+                <a className="btn btn-secondary" href="#comment">Comment ça marche</a>
               </div>
             </div>
-            <TrustCard />
+          </div>
+
+          <div className="shot-wrap" ref={shotRef}>
+            <HeroShot />
           </div>
         </section>
 
-        <section id="fonctionnement" className="border-y border-line bg-white">
-          <div className="mx-auto grid max-w-5xl gap-4 px-5 py-14 md:grid-cols-3">
-            <StepCard index="1" title="Même Wi-Fi" body="Les appareils se voient tout seuls. Rien ne sort de la maison." />
-            <StepCard index="2" title="Un code à comparer" body="Quatre caractères, par exemple A3F1, relient l’expéditeur à son certificat." />
-            <StepCard index="3" title="Vous acceptez" body="Les fichiers passent en flux. Le téléphone peut aussi utiliser seulement le navigateur." />
+        <section id="fonctionnalites" className="section wrap" aria-labelledby="features-title">
+          <div className="section-head">
+            <h2 id="features-title">Tout ce qu’il faut, rien&nbsp;de&nbsp;plus.</h2>
+            <p>Pont fait une seule chose&nbsp;: passer tes fichiers d’un appareil à l’autre, directement.</p>
+          </div>
+          <div className="features">
+            <article className="feature">
+              <div className="feature-icon"><Glyph id="i-zap" /></div>
+              <h3>Rapide en local</h3>
+              <p>Les fichiers passent directement par ton Wi‑Fi, à la vitesse du réseau, même les plus lourds.</p>
+            </article>
+            <article className="feature">
+              <div className="feature-icon"><Glyph id="i-shield" /></div>
+              <h3>Rien ne quitte ton réseau</h3>
+              <p>Pas de serveur ni de cloud. Un code à 4&nbsp;caractères confirme que tu envoies au bon appareil.</p>
+            </article>
+            <article className="feature">
+              <div className="feature-icon"><Glyph id="i-qr" /></div>
+              <h3>Sans app sur le téléphone</h3>
+              <p>Il scanne un QR et envoie ou reçoit depuis son navigateur. Aucune app à télécharger.</p>
+            </article>
+            <article className="feature">
+              <div className="feature-icon"><Glyph id="i-code" /></div>
+              <h3>Gratuit et open source</h3>
+              <p>Sans compte, sans pub, sans abonnement. Le code est sous licence&nbsp;MIT.</p>
+            </article>
           </div>
         </section>
 
-        <section id="telephone" className="mx-auto max-w-5xl px-5 py-14">
-          <h2 className="m-0 text-3xl font-bold tracking-tight">Tester avec ton téléphone</h2>
-          <p className="mt-2 max-w-2xl text-sec">Pas d’application sur le téléphone. Le PC sert la page, le QR l’ouvre.</p>
-          <ol className="mt-8 grid list-none gap-4 p-0">
-            {STEPS.map((step, index) => (
-              <li key={step.title} className="flex gap-4 rounded-2xl border border-line bg-white p-4">
-                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand text-sm font-bold text-white">{index + 1}</span>
-                <span>
-                  <span className="block font-semibold">{step.title}</span>
-                  <span className="mt-1 block text-sm leading-relaxed text-sec">{step.body}</span>
-                </span>
-              </li>
-            ))}
+        <section id="comment" className="section wrap" aria-labelledby="steps-title">
+          <div className="section-head">
+            <h2 id="steps-title">Comment ça marche</h2>
+            <p>Trois étapes, aucun réglage.</p>
+          </div>
+          <ol className="steps">
+            <li className="step">
+              <div className="step-shot" aria-hidden="true">
+                <div className="app snip snip-devices">
+                  <div className="row between">
+                    <span className="hd">Appareils à proximité</span>
+                    <span className="btn sm b-ghost"><Glyph id="i-search" />Rechercher</span>
+                  </div>
+                  <div className="list">
+                    <span className="dcard"><span className="mark t-brand"><Glyph id="i-phone" /></span><span className="grow"><span className="bs ell">Pixel de Régis</span><span className="cap muted">Pixel 8 · même Wi-Fi</span></span><span className="code">7C2E</span></span>
+                    <span className="dcard"><span className="mark t-brand"><Glyph id="i-monitor" /></span><span className="grow"><span className="bs ell">MacBook de Chris</span><span className="cap muted">MacBook Air · même Wi-Fi</span></span><span className="code">19BD</span></span>
+                  </div>
+                </div>
+              </div>
+              <div className="step-body">
+                <span className="step-num">1</span>
+                <h3>Ouvre Pont</h3>
+                <p>Sur le même Wi‑Fi, tes appareils apparaissent tout seuls. Sans l’app, un téléphone scanne le QR.</p>
+              </div>
+            </li>
+            <li className="step">
+              <div className="step-shot" aria-hidden="true">
+                <div className="app snip snip-dialog">
+                  <div>
+                    <div className="hd">PC de Régis veut vous envoyer</div>
+                    <span className="cap sec" style={{ marginTop: 2 }}>1 fichier · 1,1 Go</span>
+                  </div>
+                  <div className="trust">
+                    <Glyph id="i-shield" />
+                    <div className="grow">
+                      <span className="cap sec">Code de l’expéditeur, à comparer avec l’autre appareil</span>
+                      <div className="mono" style={{ fontSize: 18, marginTop: 4 }}>A3F1 · 7C2E</div>
+                    </div>
+                  </div>
+                  <div className="actions">
+                    <span className="btn sm b-secondary">Refuser</span>
+                    <span className="btn sm b-primary">Accepter</span>
+                  </div>
+                </div>
+              </div>
+              <div className="step-body">
+                <span className="step-num">2</span>
+                <h3>Vérifie le code</h3>
+                <p>Le code de l’expéditeur s’affiche sur les deux appareils. S’il correspond, c’est le bon.</p>
+              </div>
+            </li>
+            <li className="step">
+              <div className="step-shot" aria-hidden="true">
+                <div className="app snip snip-done">
+                  <div className="tcard">
+                    <div className="done-head">
+                      <span className="ok"><Glyph id="i-check" /></span>
+                      <div className="grow"><span className="bs">Réception terminée</span></div>
+                      <span className="cap sec">1 fichier · 1,1 Go</span>
+                    </div>
+                    <div className="pb"><div style={{ width: "100%" }} /></div>
+                    <div className="frow"><span className="mark t-neutral">MP4</span><div className="grow"><span className="bs ell">vacances-2026.mp4</span><span className="cap muted">1,1 Go · reçu</span></div></div>
+                    <span className="btn sm b-outline">Ouvrir le dossier</span>
+                  </div>
+                </div>
+              </div>
+              <div className="step-body">
+                <span className="step-num">3</span>
+                <h3>Accepte, c’est arrivé</h3>
+                <p>Le fichier arrive directement dans ton dossier de réception. Rien ne passe par internet.</p>
+              </div>
+            </li>
           </ol>
         </section>
 
-        <section id="smartscreen" className="mx-auto max-w-5xl px-5 pb-14">
-          <div className="rounded-3xl border border-amber-200 bg-warn-soft p-6 text-warn md:p-8">
-            <h2 className="m-0 text-2xl font-bold text-ink">Windows SmartScreen</h2>
-            <p className="mt-3 max-w-2xl leading-relaxed">
-              Pont n’est pas signé pour l’instant. Windows affiche « Windows a protégé votre ordinateur ». Cliquez <strong>Informations complémentaires</strong>, puis <strong>Exécuter quand même</strong>.
-            </p>
-            <p className="mt-3 max-w-2xl leading-relaxed">
-              L’installateur demande ensuite les droits administrateur. C’est lui qui ajoute la règle de pare-feu : découverte UDP, serveur sur le port 53317, et la page ouverte par le téléphone.
-            </p>
-          </div>
-        </section>
-
-        <section id="faq" className="mx-auto max-w-5xl px-5 pb-16">
-          <h2 className="m-0 text-3xl font-bold tracking-tight">Questions</h2>
-          <div className="mt-6 grid gap-3">
-            {FAQ.map((item) => (
-              <details key={item.q} className="rounded-2xl border border-line bg-white px-4 py-3">
-                <summary className="cursor-pointer font-semibold">{item.q}</summary>
-                <p className="mb-1 mt-2 text-sm leading-relaxed text-sec">{item.a}</p>
-              </details>
-            ))}
+        <section id="telecharger" className="download wrap" aria-labelledby="download-title">
+          <div className="dl-panel">
+            <div>
+              <h2 id="download-title">Télécharge Pont</h2>
+              <p className="dl-lede">Gratuit, sans compte et sans pub. Disponible sur Windows, les autres plateformes arrivent.</p>
+              <div className="dl-cta">
+                <DownloadLink file={windows} presence={presence.windows} className="btn btn-primary">
+                  <Glyph id="i-download" />
+                  Télécharger pour Windows
+                </DownloadLink>
+                <span className="dl-file">{installerLine(windows)}</span>
+              </div>
+              <p className="smartscreen">
+                <Glyph id="i-info" />
+                <span>Si Windows SmartScreen s’affiche au premier lancement, clique sur <q>Informations complémentaires</q>, puis <q>Exécuter quand même</q>.</span>
+              </p>
+            </div>
+            <ul className="platforms" aria-label="Plateformes">
+              {PLATFORMS.map((platform) => (
+                <PlatformRow key={platform.label} platform={platform} presence={presence} />
+              ))}
+            </ul>
           </div>
         </section>
       </main>
 
-      <footer className="border-t border-line">
-        <div className="mx-auto flex max-w-5xl flex-col gap-2 px-5 py-8 text-sm text-sec md:flex-row md:items-center md:justify-between">
-          <p className="m-0">Pont {VERSION} · licence MIT</p>
-          <p className="m-0">Fait par Régis KIKI · construit avec des outils d’IA, dont Cursor</p>
+      <footer className="footer">
+        <div className="wrap">
+          <a className="footer-logo" href="#" aria-label="Pont, haut de page">
+            <Wordmark />
+          </a>
+          <div className="footer-links">
+            <span>Licence MIT</span>
+            <span>Conçu par <a href="https://regiskiki.me" rel="author">Régis KIKI<Glyph id="i-external" /></a></span>
+          </div>
         </div>
       </footer>
+    </>
+  );
+}
+
+function HeroShot() {
+  return (
+    <div className="shot" role="img" aria-label="L’application Pont sur un PC Windows envoie une vidéo à un téléphone Pixel, pendant qu’un iPhone sans l’application ouvre la page de partage dans son navigateur.">
+      <div className="win app" aria-hidden="true">
+        <div className="win-bar">
+          <svg className="ico" viewBox="0 0 16 16"><use href="#favicon" /></svg>Pont
+          <div className="win-ctl">
+            <span><svg viewBox="0 0 10 10"><path d="M0 5.5h10" /></svg></span>
+            <span><svg viewBox="0 0 10 10"><rect x=".5" y=".5" width="9" height="9" rx="1" /></svg></span>
+            <span><svg viewBox="0 0 10 10"><path d="M.5.5l9 9M9.5.5l-9 9" /></svg></span>
+          </div>
+        </div>
+        <div className="desk">
+          <aside className="side">
+            <div className="brand">
+              <span className="blogo"><svg viewBox="0 -1 24 17"><use href="#symbol-reverse" /></svg></span>
+              <div><strong>Pont</strong><span className="cap muted">réseau local</span></div>
+            </div>
+            <nav>
+              <span className="ni on"><Glyph id="i-send" />Envoyer</span>
+              <span className="ni"><Glyph id="i-inbox" />Recevoir</span>
+              <span className="ni"><Glyph id="i-clock" />Historique</span>
+              <span className="ni"><Glyph id="i-settings" />Réglages</span>
+            </nav>
+            <div className="me">
+              <span className="bs ell">PC de Régis</span>
+              <div className="row between"><span className="cap">Code</span><span className="code">A3F1</span></div>
+              <span className="chip"><Glyph id="i-wifi" />Wi-Fi · Maison</span>
+              <span className="btn sm b-outline">Mon QR</span>
+            </div>
+          </aside>
+          <div className="dmain">
+            <header className="row between">
+              <div>
+                <div className="ti">Envoyer</div>
+                <span className="cap sec">Choisissez des fichiers, puis un appareil proche</span>
+              </div>
+              <div className="row" style={{ gap: 8 }}>
+                <span className="btn sm b-outline">Ajouter par IP</span>
+                <span className="btn sm b-outline"><Glyph id="i-qr" />Scanner un QR</span>
+              </div>
+            </header>
+            <div className="dcols">
+              <div className="drop">
+                <div className="drop-ill"><Glyph id="i-upload" /></div>
+                <div className="hd">Glissez vos fichiers ici</div>
+                <span className="cap sec">ou choisissez-les sur cet ordinateur</span>
+                <div className="row" style={{ gap: 8, marginTop: 8 }}>
+                  <span className="btn sm b-primary">Choisir des fichiers</span>
+                  <span className="btn sm b-secondary">Choisir un dossier</span>
+                  <span className="btn sm b-secondary">Envoyer du texte</span>
+                </div>
+                <div className="selection">
+                  <div className="row between"><span className="slabel">Sélection en cours</span><span className="cap">2 fichiers · 9,2 Mo</span></div>
+                  <div className="chips">
+                    <span className="fchip"><span className="mark t-neutral">JPG</span>photo-groupe.jpg<span className="muted">6,8 Mo</span><span className="fx"><Glyph id="i-x" /></span></span>
+                    <span className="fchip"><span className="mark t-neutral">PDF</span>plan.pdf<span className="muted">2,4 Mo</span><span className="fx"><Glyph id="i-x" /></span></span>
+                  </div>
+                  <p className="cap sec">Cliquez sur un appareil à droite pour lui envoyer la sélection.</p>
+                  <span className="btn sm b-ghost">Vider</span>
+                </div>
+              </div>
+              <div className="dside">
+                <div className="row between">
+                  <span className="hd">Appareils à proximité</span>
+                  <span className="btn sm b-ghost"><Glyph id="i-search" />Rechercher</span>
+                </div>
+                <div className="tiles">
+                  <span className="dtile"><span className="mark t-brand"><Glyph id="i-phone" /></span><span className="bs ell" style={{ maxWidth: "100%" }}>Pixel de Régis</span><span className="cap muted">Pixel 8</span><span className="code">7C2E</span></span>
+                  <span className="dtile"><span className="mark t-brand"><Glyph id="i-monitor" /></span><span className="bs ell" style={{ maxWidth: "100%" }}>MacBook de Chris</span><span className="cap muted">MacBook Air</span><span className="code">19BD</span></span>
+                </div>
+                <span className="dcard">
+                  <span className="mark t-neutral"><Glyph id="i-globe" /></span>
+                  <span className="grow"><span className="bs">Partager via navigateur</span><span className="cap muted">Sans installation</span></span>
+                </span>
+                <span className="btn b-ghost">Pas de Wi-Fi commun&#8239;? Créer une connexion directe</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <aside className="panel">
+          <div className="row between"><div className="hd">Transferts en cours</div><span className="ib"><Glyph id="i-x" /></span></div>
+          <div className="tcard">
+            <div className="row between"><span className="bs">Envoi vers Pixel de Régis</span><span className="cap">64&nbsp;%</span></div>
+            <span className="cap sec">38 Mo/s · ≈ 11 s restantes</span>
+            <div className="pb"><div style={{ width: "64%" }} /></div>
+            <div className="frow"><span className="mark t-neutral">MP4</span><div className="grow"><span className="bs ell">vacances-2026.mp4</span><span className="cap muted">724 Mo sur 1,1 Go</span></div></div>
+            <span className="btn sm b-secondary">Annuler le transfert</span>
+          </div>
+        </aside>
+      </div>
+
+      <div className="phone app" aria-hidden="true">
+        <div className="screen">
+          <div className="island" />
+          <div className="status">
+            <span>9:41</span>
+            <span className="status-icons">
+              <svg viewBox="0 0 18 12" width="18"><rect x="0" y="8" width="3" height="4" rx="1" /><rect x="5" y="5.5" width="3" height="6.5" rx="1" /><rect x="10" y="3" width="3" height="9" rx="1" /><rect x="15" y="0" width="3" height="12" rx="1" /></svg>
+              <svg viewBox="0 0 16 12" width="16"><path d="M8 2.6c2.3 0 4.4.9 6 2.4l1.3-1.4A10.4 10.4 0 0 0 8 .6 10.4 10.4 0 0 0 .7 3.6L2 5c1.6-1.5 3.7-2.4 6-2.4zm0 3.9c1.3 0 2.5.5 3.4 1.3l1.3-1.4A7 7 0 0 0 8 4.5a7 7 0 0 0-4.7 1.9l1.3 1.4A5 5 0 0 1 8 6.5zm0 3.4 1.9-2a2.8 2.8 0 0 0-3.8 0z" /></svg>
+              <svg viewBox="0 0 27 12" width="27"><rect x=".5" y=".5" width="23" height="11" rx="3.5" fill="none" stroke="#0B0B0C" opacity=".4" /><rect x="2" y="2" width="17" height="8" rx="2" /><path d="M25 4v4a2 2 0 0 0 0-4z" opacity=".4" /></svg>
+            </span>
+          </div>
+          <div className="urlbar"><Glyph id="i-info" />192.168.1.24</div>
+          <div className="web">
+            <div className="card">
+              <div className="head">
+                <span className="wlogo"><svg viewBox="0 -1 24 17"><use href="#symbol-reverse" /></svg></span>
+                <div className="grow">
+                  <h4>Pont · PC de Régis</h4>
+                  <div className="sub">Code <span className="mono" style={{ fontWeight: 500 }}>A3F1</span> · réseau local</div>
+                </div>
+              </div>
+              <span className="badge-w">Sans installation</span>
+            </div>
+            <p className="host">Ouvert sur 192.168.1.24:53318</p>
+            <div className="seg"><span className="on">Recevoir</span><span>Envoyer</span></div>
+            <div className="card">
+              <h5>PC de Régis vous propose</h5>
+              <div className="meta">2 fichiers · 9,2 Mo</div>
+              <div className="file"><span className="mark">JPG</span><div className="grow"><div className="name">photo-groupe.jpg</div><div className="meta">6,8 Mo</div></div><span className="dl">Télécharger</span></div>
+              <div className="file"><span className="mark">PDF</span><div className="grow"><div className="name">plan.pdf</div><div className="meta">2,4 Mo</div></div><span className="dl">Télécharger</span></div>
+              <div className="primary">Tout télécharger</div>
+            </div>
+            <p className="note">Cette page est servie par PC de Régis sur votre réseau local. Aucun compte, aucune installation.</p>
+          </div>
+          <div className="home-bar" />
+        </div>
+      </div>
     </div>
   );
 }
 
-function DownloadButton({ file, presence, prominent }: { file: DownloadFile; presence: Presence; prominent: boolean }) {
-  const ready = presence === "ready" && file.filename.length > 0;
-  const soon = !ready && file.os !== "windows";
-  const label = soon ? `${file.label} — bientôt` : `Télécharger pour ${file.label}`;
-  const detail = ready
-    ? file.filename
-    : presence === "checking"
-      ? "Vérification du fichier…"
-      : soon
-        ? "Fichier pas encore publié"
-        : "Pas encore en ligne";
-  const className = prominent
-    ? "inline-flex min-h-14 w-full flex-col items-start justify-center rounded-2xl bg-brand px-5 py-3 text-left text-white no-underline shadow-[0_10px_24px_rgba(79,70,229,0.28)] sm:w-auto"
-    : "inline-flex min-h-12 w-full flex-col items-start justify-center rounded-xl border border-line bg-white px-4 py-2 text-left text-ink no-underline sm:w-auto";
-  const disabledClass = ready ? "" : " cursor-default opacity-80";
+function Wordmark() {
+  return (
+    <svg viewBox="0 -1 73.91 21.79" role="img" aria-label="Pont">
+      <use href="#logo" />
+    </svg>
+  );
+}
 
-  if (!ready) {
-    return (
-      <button type="button" className={className + disabledClass} disabled aria-disabled="true">
-        <span className="text-base font-bold">{label}</span>
-        <span className={prominent ? "font-mono text-xs text-white/80" : "font-mono text-xs text-sec"}>{detail}</span>
-      </button>
-    );
-  }
+function Glyph({ id, className = "i", viewBox = "0 0 24 24" }: { id: string; className?: string; viewBox?: string }) {
+  return (
+    <svg className={className} viewBox={viewBox} aria-hidden="true">
+      <use href={`#${id}`} />
+    </svg>
+  );
+}
+
+function DownloadLink({
+  file,
+  presence,
+  className,
+  children,
+}: {
+  file: DownloadFile;
+  presence: Presence | undefined;
+  className: string;
+  children: ReactNode;
+}) {
+  const missing = presence === "missing" || file.filename.length === 0;
+  const href = missing ? undefined : downloadUrl(file.filename);
+  const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (!href) event.preventDefault();
+  };
 
   return (
-    <a className={className} href={downloadUrl(file.filename)} download>
-      <span className="text-base font-bold">{label}</span>
-      <span className={prominent ? "font-mono text-xs text-white/80" : "font-mono text-xs text-sec"}>{file.filename}</span>
+    <a
+      className={className}
+      href={href}
+      download={href ? "" : undefined}
+      aria-disabled={missing ? true : undefined}
+      tabIndex={missing ? -1 : undefined}
+      onClick={handleClick}
+    >
+      {children}
     </a>
   );
 }
 
-function TrustCard() {
+function PlatformRow({
+  platform,
+  presence,
+}: {
+  platform: Platform;
+  presence: Partial<Record<Os, Presence>>;
+}) {
+  const on = platformIsOn(platform.os, presence);
+  const href = platformHref(platform.os, presence);
+  const className = on ? "platform platform--on" : "platform platform--soon";
+  const body = (
+    <>
+      {platform.icon === "windows" ? <Glyph id="windows" className="win-glyph" viewBox="0 0 16 16" /> : null}
+      {platform.icon === "monitor" ? <Glyph id="i-monitor" /> : null}
+      {platform.icon === "phone" ? <Glyph id="i-phone" /> : null}
+      {platform.label}
+      <span className={on ? "badge badge--on" : "badge"}>{on ? "Disponible" : "Bientôt"}</span>
+    </>
+  );
   return (
-    <aside className="rounded-3xl border border-line bg-white p-6 shadow-[0_20px_50px_rgba(15,23,42,0.06)]" aria-label="Code de confiance">
-      <p className="m-0 text-xs font-bold tracking-[0.14em] text-sec uppercase">Code de confiance</p>
-      <p className="mt-3 font-mono text-4xl font-semibold tracking-[0.12em] text-ink">A3F1</p>
-      <p className="mt-3 text-sm leading-relaxed text-sec">
-        Les quatre premiers caractères du certificat. On les compare avant d’accepter un envoi.
-      </p>
-      <div className="mt-5 flex flex-wrap gap-2">
-        {["7C2E", "B91D", "04AA"].map((code) => (
-          <span key={code} className="rounded-lg bg-brand-soft px-2 py-1 font-mono text-xs font-semibold tracking-widest text-brand">
-            {code}
-          </span>
-        ))}
-        <span className="rounded-lg bg-teal-soft px-2 py-1 font-mono text-xs font-semibold tracking-widest text-teal">local</span>
-      </div>
-    </aside>
+    <li className={className}>
+      {href ? (
+        <a href={href} download>
+          {body}
+        </a>
+      ) : body}
+    </li>
   );
 }
 
-function StepCard({ index, title, body }: { index: string; title: string; body: string }) {
-  return (
-    <article className="rounded-2xl bg-canvas p-5">
-      <p className="m-0 font-mono text-sm font-semibold text-teal">{index}</p>
-      <h2 className="mt-2 mb-0 text-xl font-bold">{title}</h2>
-      <p className="mt-2 mb-0 text-sm leading-relaxed text-sec">{body}</p>
-    </article>
-  );
+function platformIsOn(os: Os | null, presence: Partial<Record<Os, Presence>>): boolean {
+  if (!os) return false;
+  if (os === "windows") return presence.windows !== "missing";
+  return presence[os] === "ready";
 }
 
-function Logo() {
-  return (
-    <span className="grid size-9 place-items-center rounded-xl bg-brand text-white" aria-hidden="true">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-        <path d="M10 13a5 5 0 0 0 7.5.5l1-1a5 5 0 0 0-7-7l-1 1" strokeLinecap="round" />
-        <path d="M14 11a5 5 0 0 0-7.5-.5l-1 1a5 5 0 0 0 7 7l1-1" strokeLinecap="round" />
-      </svg>
-    </span>
-  );
+function platformHref(os: Os | null, presence: Partial<Record<Os, Presence>>): string | null {
+  if (!os || os === "windows") return null;
+  const file = FILES.find((item) => item.os === os);
+  if (!file?.filename || presence[os] !== "ready") return null;
+  return downloadUrl(file.filename);
+}
+
+function installerLine(file: DownloadFile): string {
+  if (!file.sizeLabel) return file.filename;
+  return `${file.filename} · ${file.sizeLabel.replace(/ /g, "\u00A0")}`;
 }
 
 function fileFor(os: Os): DownloadFile {
@@ -248,34 +464,13 @@ function downloadUrl(filename: string): string {
   return `/downloads/${filename.split("/").map((part) => encodeURIComponent(part)).join("/")}`;
 }
 
-function useVisitorOs(): Visitor {
-  const [visitor, setVisitor] = useState<Visitor>("windows");
-  useEffect(() => {
-    setVisitor(detectOs());
-  }, []);
-  return visitor;
-}
-
-function detectOs(): Visitor {
-  const nav = navigator as Navigator & { userAgentData?: { platform?: string } };
-  const ua = navigator.userAgent || "";
-  if (/Android|iPhone|iPad|iPod/i.test(ua)) return "other";
-  const platform = `${navigator.platform || ""} ${nav.userAgentData?.platform || ""} ${ua}`;
-  if (/Win/i.test(platform)) return "windows";
-  if (/Mac/i.test(platform)) return "macos";
-  if (/Linux/i.test(platform)) return "linux";
-  return "other";
-}
-
 function usePresence(): Partial<Record<Os, Presence>> {
   const [presence, setPresence] = useState<Partial<Record<Os, Presence>>>({});
-  useEffect(() => {
+  useLayoutEffect(() => {
     let cancelled = false;
     void (async () => {
       const next: Partial<Record<Os, Presence>> = {};
-      for (const file of FILES) {
-        next[file.os] = file.filename ? "checking" : "missing";
-      }
+      for (const file of FILES) next[file.os] = file.filename ? "checking" : "missing";
       if (!cancelled) setPresence({ ...next });
       await Promise.all(
         FILES.map(async (file) => {
