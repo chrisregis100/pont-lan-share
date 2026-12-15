@@ -1,0 +1,449 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pont — d’une rive à l’autre</title>
+<meta name="description" content="Pont envoie tes fichiers d’un appareil à l’autre sur le même Wi‑Fi, sans internet, sans compte, sans serveur. Gratuit et open source.">
+<meta name="theme-color" content="#F3EEE7">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22 width=%2216%22 height=%2216%22%3E%3Cstyle%3E.a%7Bfill:%230B0B0C%7D.k%7Bfill:%23FF7433%7D%40media %28prefers-color-scheme:dark%29%7B.a%7Bfill:%23F3EEE7%7D%7D%3C/style%3E%3Cpath class=%22a%22 d=%22M3 14L0 14L0 11A8 8 0 0 1 4.62 3.75L5.65 6.59A5 5 0 0 0 3 11Z%22/%3E%3Cpath class=%22a%22 d=%22M10.35 6.59L11.38 3.75A8 8 0 0 1 16 11L16 14L13 14L13 11A5 5 0 0 0 10.35 6.59Z%22/%3E%3Cpath class=%22k%22 d=%22M6.96 6.11L5.59 2.33A9 9 0 0 1 10.41 2.33L9.04 6.11A5 5 0 0 0 6.96 6.11Z%22/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+:root {
+  --ink: #0B0B0C;
+  --bone: #F3EEE7;
+  --orange: #FF7433;
+  --ink-2: #67615B;
+  --ash: #A8A097;
+  --smoke: #8A837B;
+  --hair-light: rgba(243, 238, 231, .16);
+  --serif: "Instrument Serif", "Times New Roman", serif;
+  --sans: "Inter Tight", "Helvetica Neue", Arial, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, monospace;
+  --m: clamp(20px, 4.2vw, 64px);
+  --gut: clamp(16px, 1.67vw, 24px);
+  --ease: cubic-bezier(.76, 0, .24, 1);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bone);
+  color: var(--ink);
+  font: 400 17px/1.5 var(--sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  font-kerning: normal;
+}
+.hero, .steps, .get { overflow-x: clip; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--orange); outline-offset: 4px; }
+::selection { background: var(--orange); color: var(--ink); }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.wrap { width: 100%; max-width: 1680px; margin-inline: auto; padding-inline: var(--m); }
+
+.label {
+  margin: 0;
+  font: 500 12px/1 var(--mono);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+/* ------------------------------------------------------------------ header */
+.site-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: 30px;
+}
+.brand { display: block; line-height: 0; }
+.logo { display: block; height: 26px; width: auto; color: var(--ink); }
+.head-cta {
+  font: 500 15px/1 var(--sans);
+  letter-spacing: -.005em;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 5px;
+  transition: text-underline-offset .3s var(--ease);
+}
+.head-cta:hover { text-underline-offset: 8px; }
+.head-cta .long { display: inline; }
+
+/* -------------------------------------------------------------------- hero */
+.hero {
+  --h1: 17.3cqi;
+  --arch-w: 66.11cqi;
+  --arch-x: 0px;
+  --arch-h: calc(var(--arch-w) * 0.708333);
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+}
+.hero-body {
+  container-type: inline-size;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+.stage {
+  position: relative;
+  height: var(--arch-h);
+}
+.stage::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: calc(50% - 50vw);
+  width: 100vw;
+  height: 1px;
+  background: var(--ink);
+}
+.hero-arch {
+  position: absolute;
+  right: var(--arch-x);
+  bottom: 0;
+  width: var(--arch-w);
+  height: var(--arch-h);
+  overflow: visible;
+  color: var(--ink);
+}
+.key-code {
+  font: 500 2.6px/1 var(--mono);
+  letter-spacing: .06em;
+  fill: var(--ink);
+}
+.display {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  margin: 0 0 0 -.02em;
+  font: 400 var(--h1)/.86 var(--serif);
+  letter-spacing: -.035em;
+  white-space: nowrap;
+  text-box: trim-both cap alphabetic;
+}
+.inverse {
+  position: absolute;
+  inset: 0;
+  color: var(--bone);
+  pointer-events: none;
+  user-select: none;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -8.33 200 141.67' preserveAspectRatio='none'%3E%3Cpath d='M0 133.33V100A100 100 0 0 1 200 100V133.33H160V100A60 60 0 0 0 40 100V133.33Z'/%3E%3C/svg%3E") no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -8.33 200 141.67' preserveAspectRatio='none'%3E%3Cpath d='M0 133.33V100A100 100 0 0 1 200 100V133.33H160V100A60 60 0 0 0 40 100V133.33Z'/%3E%3C/svg%3E") no-repeat;
+  -webkit-mask-size: var(--arch-w) var(--arch-h);
+  mask-size: var(--arch-w) var(--arch-h);
+  -webkit-mask-position: right var(--arch-x) bottom 0;
+  mask-position: right var(--arch-x) bottom 0;
+}
+.hero-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--gut);
+  padding-block: 30px 40px;
+}
+.lede {
+  margin: 0;
+  max-width: 28.5em;
+  font: 400 19px/1.45 var(--sans);
+  letter-spacing: -.005em;
+  text-wrap: pretty;
+}
+.hero-meta {
+  margin: 4px 0 0;
+  font: 500 12px/1.6 var(--mono);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  text-align: right;
+}
+
+/* ------------------------------------------------------------------- steps */
+.steps { padding-block: 200px 210px; }
+.steps-list {
+  --pict-w: clamp(132px, 14.2vw, 220px);
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  column-gap: var(--gut);
+  margin: 72px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.steps-list::before {
+  content: "";
+  position: absolute;
+  top: calc(var(--pict-w) * 23 / 24);
+  left: calc(50% - 50vw);
+  width: 100vw;
+  height: 1px;
+  background: var(--ink);
+}
+.step { position: relative; }
+.pict-box { position: relative; width: var(--pict-w); }
+.pict { display: block; width: 100%; height: auto; color: var(--ink); overflow: visible; }
+.pict .slot { fill: none; stroke: var(--ink); stroke-width: 1px; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; opacity: .45; }
+.code {
+  position: absolute;
+  top: calc(var(--pict-w) * 3.9 / 24 - .5em);
+  font: 500 11px/1 var(--mono);
+  letter-spacing: .08em;
+  color: var(--ink);
+}
+.code--l { right: calc(100% - var(--pict-w) * 7.6 / 24); }
+.code--r { left: calc(var(--pict-w) * 16.4 / 24); }
+.step-n {
+  display: block;
+  margin-top: 30px;
+  font: 500 12px/1 var(--mono);
+  letter-spacing: .08em;
+  color: var(--ink-2);
+}
+.step-verb {
+  margin: 26px 0 0 -.03em;
+  font: 400 clamp(56px, 7.4vw, 128px)/.9 var(--serif);
+  letter-spacing: -.03em;
+  text-box: trim-both cap alphabetic;
+}
+.step-text {
+  margin: 22px 0 0;
+  max-width: 19em;
+  font: 400 18px/1.45 var(--sans);
+  color: var(--ink);
+  text-wrap: pretty;
+}
+
+/* ---------------------------------------------------------------- download */
+.get {
+  background: var(--ink);
+  color: var(--bone);
+  padding-top: 170px;
+}
+.get .label { color: var(--ash); }
+.get-title {
+  margin: 44px 0 0 -.035em;
+  font: 400 clamp(72px, 11.2vw, 196px)/.86 var(--serif);
+  letter-spacing: -.035em;
+  text-box: trim-both cap alphabetic;
+}
+.viaduct-box { position: relative; margin-top: 120px; }
+.viaduct { display: block; width: 100%; height: auto; color: var(--bone); overflow: visible; }
+.span--planned path { fill: none; stroke: var(--smoke); stroke-width: 1px; vector-effect: non-scaling-stroke; }
+.viaduct-box::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: calc(50% - 50vw);
+  width: 100vw;
+  height: 1px;
+  background: var(--bone);
+}
+.get-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  column-gap: var(--gut);
+  margin-top: 40px;
+}
+.btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 64px;
+  padding: 0 22px 0 24px;
+  background: var(--orange);
+  color: var(--ink);
+  font: 500 17px/1 var(--sans);
+  letter-spacing: -.01em;
+  text-decoration: none;
+  transition: background-color .35s var(--ease), color .35s var(--ease);
+}
+.btn svg { width: 16px; height: 16px; transition: transform .35s var(--ease); }
+.btn:hover { background: var(--bone); }
+.btn:hover svg { transform: translateY(3px); }
+.file {
+  margin: 16px 0 0;
+  font: 500 12px/1.5 var(--mono);
+  letter-spacing: .02em;
+  color: var(--ash);
+}
+.soon {
+  grid-column: 2 / span 3;
+  margin: 0;
+  padding-top: 20px;
+  font: 400 19px/1.3 var(--sans);
+  color: var(--bone);
+  text-box: trim-both cap alphabetic;
+}
+.soon em { font-style: normal; color: var(--ash); }
+.hint {
+  grid-column: 1 / -1;
+  margin: 28px 0 0;
+  font: 400 14px/1.5 var(--sans);
+  color: var(--ash);
+}
+.hint q { quotes: "«\202F" "\202F»"; color: var(--bone); }
+
+.foot {
+  display: flex;
+  align-items: center;
+  gap: 40px;
+  margin-top: 150px;
+  padding-block: 30px 34px;
+  border-top: 1px solid var(--hair-light);
+  font: 400 14px/1 var(--sans);
+  color: var(--ash);
+}
+.foot .logo { height: 22px; }
+.foot a { color: var(--bone); text-decoration: none; }
+.foot a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.foot .credit { margin-left: auto; }
+
+/* ------------------------------------------------------------------ motion */
+@media (prefers-reduced-motion: no-preference) {
+  .hero-arch .st {
+    transform-box: fill-box;
+    animation: lay .9s var(--ease) both;
+    animation-delay: calc(var(--i) * 55ms + 150ms);
+  }
+  .hero-arch .key {
+    transform-box: fill-box;
+    animation: seat 1s var(--ease) both;
+    animation-delay: 750ms;
+  }
+  .display { animation: rise 1.1s var(--ease) both; animation-delay: 100ms; }
+}
+@keyframes lay { from { opacity: 0; transform: translateY(-6%); } }
+@keyframes seat { from { opacity: 0; transform: translateY(-120%); } }
+@keyframes rise { from { opacity: 0; transform: translateY(.08em); } }
+
+@media (orientation: portrait) and (min-width: 761px) {
+  .hero { min-height: 0; }
+  .hero-body { padding-top: 14vh; }
+}
+
+/* ------------------------------------------------------------------ mobile */
+@media (max-width: 760px) {
+  body { font-size: 16px; }
+  .site-header { padding-block: 22px; }
+  .logo { height: 22px; }
+  .head-cta { font-size: 14px; }
+  .head-cta .long { display: none; }
+  .hero {
+    --h1: 24cqi;
+    --arch-w: 85.7cqi;
+    --arch-x: -35cqi;
+    min-height: 0;
+  }
+  .hero-body { padding-top: 64px; }
+  .hero-foot { flex-direction: column; padding-block: 26px 36px; }
+  .lede { font-size: 18px; }
+  .hero-meta { text-align: left; margin: 10px 0 0; }
+
+  .steps { padding-block: 120px 120px; }
+  .steps-list { --pict-w: 132px; grid-template-columns: 1fr; row-gap: 88px; margin-top: 56px; }
+  .steps-list::before { display: none; }
+  .pict-box::after {
+    content: "";
+    position: absolute;
+    top: 100%;
+    left: calc(-1 * var(--m));
+    width: 100vw;
+    height: 1px;
+    background: var(--ink);
+  }
+  .step-n { margin-top: 26px; }
+  .step-verb { margin-top: 22px; font-size: 64px; }
+  .step-text { margin-top: 18px; font-size: 17px; }
+
+  .get { padding-top: 110px; }
+  .get-title { margin-top: 32px; font-size: 76px; }
+  .viaduct-box { margin-top: 64px; }
+  .get-row { grid-template-columns: 1fr; margin-top: 32px; }
+  .soon { grid-column: 1; padding-top: 34px; font-size: 18px; }
+  .hint { margin-top: 18px; }
+  .foot { flex-wrap: wrap; gap: 18px 24px; margin-top: 96px; padding-block: 28px 32px; }
+  .foot .credit { margin-left: 0; flex-basis: 100%; order: 3; line-height: 1.4; }
+}
+</style>
+</head>
+<body>
+
+<section class="hero">
+  <div class="wrap">
+    <header class="site-header">
+      <a class="brand" href="#" aria-label="Pont, accueil"><svg class="logo" viewBox="0 -1 73.91 21.79" role="img" aria-label="Pont"><g><g fill="currentColor"><path d="M4.8 16L0 16L0 12A12 12 0 0 1 8.71 0.46L9.87 5.12A7.2 7.2 0 0 0 4.8 12Z"/><path d="M14.13 5.12L15.29 0.46A12 12 0 0 1 24 12L24 16L19.2 16L19.2 12A7.2 7.2 0 0 0 14.13 5.12Z"/></g><path fill="#FF7433" d="M10.65 4.93L9.24 -0.7A13 13 0 0 1 14.76 -0.7L13.35 4.93A7.2 7.2 0 0 0 10.65 4.93Z"/></g><g fill="currentColor"><path d="M28.61 20.79V3.2H31.56V5.32H31.75Q31.97 4.86 32.4 4.33Q32.82 3.8 33.55 3.42Q34.28 3.04 35.41 3.04Q36.89 3.04 38.08 3.8Q39.27 4.55 39.97 6.02Q40.68 7.48 40.68 9.62Q40.68 11.73 39.99 13.21Q39.3 14.68 38.1 15.46Q36.91 16.23 35.4 16.23Q34.31 16.23 33.58 15.86Q32.86 15.48 32.41 14.96Q31.97 14.44 31.75 13.97H31.62V20.79ZM34.57 13.76Q35.57 13.76 36.24 13.22Q36.91 12.68 37.25 11.74Q37.6 10.8 37.6 9.61Q37.6 8.42 37.25 7.49Q36.91 6.57 36.24 6.04Q35.58 5.51 34.57 5.51Q33.6 5.51 32.93 6.02Q32.26 6.52 31.91 7.44Q31.56 8.36 31.56 9.61Q31.56 10.85 31.91 11.78Q32.26 12.71 32.94 13.24Q33.61 13.76 34.57 13.76Z"/><path d="M47.4 16.25Q45.52 16.25 44.14 15.43Q42.77 14.6 42.02 13.11Q41.27 11.63 41.27 9.66Q41.27 7.68 42.02 6.18Q42.77 4.69 44.14 3.86Q45.52 3.04 47.4 3.04Q49.27 3.04 50.65 3.86Q52.02 4.69 52.78 6.18Q53.53 7.68 53.53 9.66Q53.53 11.63 52.78 13.11Q52.02 14.6 50.65 15.43Q49.27 16.25 47.4 16.25ZM47.4 13.82Q48.44 13.82 49.11 13.27Q49.79 12.71 50.13 11.76Q50.46 10.81 50.46 9.66Q50.46 8.48 50.13 7.53Q49.79 6.58 49.11 6.02Q48.44 5.47 47.4 5.47Q46.38 5.47 45.69 6.02Q45 6.58 44.67 7.53Q44.33 8.48 44.33 9.66Q44.33 10.81 44.67 11.76Q45 12.71 45.69 13.27Q46.38 13.82 47.4 13.82Z"/><path d="M57.61 8.51V16H54.6V3.2H57.55V5.39H57.7Q58.14 4.31 59.07 3.68Q60 3.04 61.44 3.04Q62.77 3.04 63.76 3.6Q64.74 4.16 65.28 5.24Q65.83 6.33 65.83 7.86V16H62.82V8.33Q62.82 7.05 62.15 6.32Q61.49 5.59 60.32 5.59Q59.53 5.59 58.92 5.94Q58.31 6.28 57.96 6.93Q57.61 7.57 57.61 8.51Z"/><path d="M73.67 3.2V5.54H66.33V3.2ZM68.13 0.15H71.14V12.15Q71.14 12.91 71.47 13.27Q71.81 13.63 72.53 13.63Q72.72 13.63 72.96 13.6Q73.2 13.56 73.4 13.52L73.91 15.87Q73.43 16.02 72.94 16.1Q72.45 16.17 71.95 16.17Q70.17 16.17 69.15 15.23Q68.13 14.28 68.13 12.65Z"/></g></svg></a>
+      <a class="head-cta" href="#telecharger">Télécharger<span class="long"> pour Windows</span></a>
+    </header>
+  </div>
+  <div class="wrap hero-body">
+    <div class="stage">
+      <svg class="hero-arch" viewBox="0 -8.33 200 141.67" aria-hidden="true" focusable="false"><g fill="currentColor"><path class="st" style="--i:0" d="M0 100.35H40V133.33H0Z"/><path class="st" style="--i:0" d="M160 100.35H200V133.33H160Z"/><path class="st" style="--i:1" d="M40 100L0 100A100 100 0 0 1 1.63 82.01L40.95 89.35A60 60 0 0 0 40 100Z"/><path class="st" style="--i:2" d="M41.08 88.66L1.76 81.33A100 100 0 0 1 6.59 64.29L43.91 78.7A60 60 0 0 0 41.08 88.66Z"/><path class="st" style="--i:3" d="M44.16 78.05L6.85 63.63A100 100 0 0 1 14.72 47.77L48.76 68.78A60 60 0 0 0 44.16 78.05Z"/><path class="st" style="--i:4" d="M49.13 68.19L15.09 47.17A100 100 0 0 1 25.74 33.02L55.35 59.92A60 60 0 0 0 49.13 68.19Z"/><path class="st" style="--i:5" d="M55.82 59.4L26.21 32.5A100 100 0 0 1 39.28 20.55L63.46 52.41A60 60 0 0 0 55.82 59.4Z"/><path class="st" style="--i:6" d="M64.01 51.99L39.84 20.12A100 100 0 0 1 54.87 10.76L72.8 46.52A60 60 0 0 0 64.01 51.99Z"/><path class="st" style="--i:7" d="M73.42 46.21L55.5 10.45A100 100 0 0 1 72 4L83.06 42.44A60 60 0 0 0 73.42 46.21Z"/><path class="st" style="--i:8" d="M83.74 42.25L72.67 3.81A100 100 0 0 1 90.07 0.49L93.9 40.31A60 60 0 0 0 83.74 42.25Z"/><path class="st" style="--i:8" d="M106.1 40.31L109.93 0.49A100 100 0 0 1 127.33 3.81L116.26 42.25A60 60 0 0 0 106.1 40.31Z"/><path class="st" style="--i:7" d="M116.94 42.44L128 4A100 100 0 0 1 144.5 10.45L126.58 46.21A60 60 0 0 0 116.94 42.44Z"/><path class="st" style="--i:6" d="M127.2 46.52L145.13 10.76A100 100 0 0 1 160.16 20.12L135.99 51.99A60 60 0 0 0 127.2 46.52Z"/><path class="st" style="--i:5" d="M136.54 52.41L160.72 20.55A100 100 0 0 1 173.79 32.5L144.18 59.4A60 60 0 0 0 136.54 52.41Z"/><path class="st" style="--i:4" d="M144.65 59.92L174.26 33.02A100 100 0 0 1 184.91 47.17L150.87 68.19A60 60 0 0 0 144.65 59.92Z"/><path class="st" style="--i:3" d="M151.24 68.78L185.28 47.77A100 100 0 0 1 193.15 63.63L155.84 78.05A60 60 0 0 0 151.24 68.78Z"/><path class="st" style="--i:2" d="M156.09 78.7L193.41 64.29A100 100 0 0 1 198.24 81.33L158.92 88.66A60 60 0 0 0 156.09 78.7Z"/><path class="st" style="--i:1" d="M159.05 89.35L198.37 82.01A100 100 0 0 1 200 100L160 100A60 60 0 0 0 159.05 89.35Z"/></g><g class="key"><path fill="#FF7433" d="M94.6 40.24L89.97 -7.87A108.33 108.33 0 0 1 110.03 -7.87L105.4 40.24A60 60 0 0 0 94.6 40.24Z"/><text x="100" y="5.2" text-anchor="middle" class="key-code">A3F1</text></g></svg>
+      <h1 class="display">D’une rive<br>à l’autre.</h1>
+      <div class="inverse" aria-hidden="true"><p class="display">D’une rive<br>à l’autre.</p></div>
+    </div>
+  </div>
+  <div class="wrap hero-foot">
+    <p class="lede">Pont envoie tes fichiers d’un appareil à l’autre sur&nbsp;le&nbsp;même&nbsp;Wi‑Fi&nbsp;— sans internet, sans compte, sans serveur.</p>
+    <p class="hero-meta">Gratuit · Open source</p>
+  </div>
+</section>
+
+<section class="steps" aria-labelledby="steps-title">
+  <div class="wrap">
+  <h2 class="label" id="steps-title">Comment ça marche</h2>
+  <ol class="steps-list">
+    <li class="step">
+      <div class="pict-box"><svg class="pict" viewBox="0 -7 24 23" aria-hidden="true" focusable="false"><path class="slot" d="M10.65 4.93L9.24 -0.7A13 13 0 0 1 14.76 -0.7L13.35 4.93A7.2 7.2 0 0 0 10.65 4.93Z"/><g fill="currentColor"><path d="M4.8 16L0 16L0 12A12 12 0 0 1 8.71 0.46L9.87 5.12A7.2 7.2 0 0 0 4.8 12Z"/><path d="M14.13 5.12L15.29 0.46A12 12 0 0 1 24 12L24 16L19.2 16L19.2 12A7.2 7.2 0 0 0 14.13 5.12Z"/></g></svg></div>
+      <span class="step-n" aria-hidden="true">01</span>
+      <h3 class="step-verb">Ouvre</h3>
+      <p class="step-text">Pont sur tes deux appareils. Pas d’app sur ton téléphone&#8239;? Scanne le QR.</p>
+    </li>
+    <li class="step">
+      <div class="pict-box"><svg class="pict" viewBox="0 -7 24 23" aria-hidden="true" focusable="false"><path class="slot" d="M10.65 4.93L9.24 -0.7A13 13 0 0 1 14.76 -0.7L13.35 4.93A7.2 7.2 0 0 0 10.65 4.93Z"/><g fill="currentColor"><path d="M4.8 16L0 16L0 12A12 12 0 0 1 8.71 0.46L9.87 5.12A7.2 7.2 0 0 0 4.8 12Z"/><path d="M14.13 5.12L15.29 0.46A12 12 0 0 1 24 12L24 16L19.2 16L19.2 12A7.2 7.2 0 0 0 14.13 5.12Z"/></g><path class="pict-key" fill="#FF7433" d="M10.65 4.93L9.24 -0.7A13 13 0 0 1 14.76 -0.7L13.35 4.93A7.2 7.2 0 0 0 10.65 4.93Z" transform="translate(0 -5)"/></svg><span class="code code--l">A3F1</span><span class="code code--r">A3F1</span></div>
+      <span class="step-n" aria-hidden="true">02</span>
+      <h3 class="step-verb">Vérifie</h3>
+      <p class="step-text">que le même code s’affiche des deux côtés.</p>
+    </li>
+    <li class="step">
+      <div class="pict-box"><svg class="pict" viewBox="0 -7 24 23" aria-hidden="true" focusable="false"><g fill="currentColor"><path d="M4.8 16L0 16L0 12A12 12 0 0 1 8.71 0.46L9.87 5.12A7.2 7.2 0 0 0 4.8 12Z"/><path d="M14.13 5.12L15.29 0.46A12 12 0 0 1 24 12L24 16L19.2 16L19.2 12A7.2 7.2 0 0 0 14.13 5.12Z"/></g><path fill="#FF7433" d="M10.65 4.93L9.24 -0.7A13 13 0 0 1 14.76 -0.7L13.35 4.93A7.2 7.2 0 0 0 10.65 4.93Z"/></svg></div>
+      <span class="step-n" aria-hidden="true">03</span>
+      <h3 class="step-verb">Accepte</h3>
+      <p class="step-text">et le fichier traverse. Rien ne quitte ton réseau.</p>
+    </li>
+  </ol>
+  </div>
+</section>
+
+<section class="get" id="telecharger" aria-labelledby="get-title">
+  <div class="wrap">
+    <p class="label">Télécharger</p>
+    <h2 class="get-title" id="get-title">Prends le pont.</h2>
+    <div class="viaduct-box"><svg class="viaduct" viewBox="0 -14 1320 222" aria-hidden="true" focusable="false"><g class="span span--built"><g fill="currentColor"><path d="M62.4 208L0 208L0 156A156 156 0 0 1 16.46 86.25L72.06 114.58A93.6 93.6 0 0 0 62.4 156Z"/><path d="M73.15 112.44L17.55 84.11A156 156 0 0 1 63.34 30.5L100.02 80.99A93.6 93.6 0 0 0 73.15 112.44Z"/><path d="M101.96 79.58L65.28 29.09A156 156 0 0 1 130.41 2.11L140.17 63.75A93.6 93.6 0 0 0 101.96 79.58Z"/><path d="M171.83 63.75L181.59 2.11A156 156 0 0 1 246.72 29.09L210.04 79.58A93.6 93.6 0 0 0 171.83 63.75Z"/><path d="M211.98 80.99L248.66 30.5A156 156 0 0 1 294.45 84.11L238.85 112.44A93.6 93.6 0 0 0 211.98 80.99Z"/><path d="M239.94 114.58L295.54 86.25A156 156 0 0 1 312 156L312 208L249.6 208L249.6 156A93.6 93.6 0 0 0 239.94 114.58Z"/></g><path fill="#FF7433" d="M142.54 63.37L130.75 -11.1A169 169 0 0 1 181.25 -11.1L169.46 63.37A93.6 93.6 0 0 0 142.54 63.37Z"/></g><g class="span span--planned"><path d="M398.4 208H336V156A156 156 0 0 1 466.41 2.11L476.17 63.75A93.6 93.6 0 0 0 398.4 156ZM507.83 63.75L517.59 2.11A156 156 0 0 1 648 156V208H585.6V156A93.6 93.6 0 0 0 507.83 63.75Z"/><path d="M408.6 113.51L353 85.18M436.98 80.28L400.31 29.79M547.02 80.28L583.69 29.79M575.4 113.51L631 85.18"/></g><g class="span span--planned"><path d="M734.4 208H672V156A156 156 0 0 1 802.41 2.11L812.17 63.75A93.6 93.6 0 0 0 734.4 156ZM843.83 63.75L853.59 2.11A156 156 0 0 1 984 156V208H921.6V156A93.6 93.6 0 0 0 843.83 63.75Z"/><path d="M744.6 113.51L689 85.18M772.98 80.28L736.31 29.79M883.02 80.28L919.69 29.79M911.4 113.51L967 85.18"/></g><g class="span span--planned"><path d="M1070.4 208H1008V156A156 156 0 0 1 1138.41 2.11L1148.17 63.75A93.6 93.6 0 0 0 1070.4 156ZM1179.83 63.75L1189.59 2.11A156 156 0 0 1 1320 156V208H1257.6V156A93.6 93.6 0 0 0 1179.83 63.75Z"/><path d="M1080.6 113.51L1025 85.18M1108.98 80.28L1072.31 29.79M1219.02 80.28L1255.69 29.79M1247.4 113.51L1303 85.18"/></g></svg></div>
+    <div class="get-row">
+      <div class="get-win">
+        <a class="btn" href="https://pont-lan-share.vercel.app/downloads/Pont_0.1.0_x64-setup.exe" download>Télécharger pour Windows
+          <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 1.5v12M2.5 8 8 13.5 13.5 8" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+        </a>
+        <p class="file">Pont_0.1.0_x64-setup.exe · 3,9&nbsp;Mo</p>
+      </div>
+      <p class="soon">macOS, Linux, Android <em>bientôt.</em></p>
+      <p class="hint">Si SmartScreen s’affiche&nbsp;: <q>Informations complémentaires</q>, puis <q>Exécuter quand même</q>.</p>
+    </div>
+
+    <footer class="foot">
+      <svg class="logo" viewBox="0 -1 73.91 21.79" role="img" aria-label="Pont"><g><g fill="#F3EEE7"><path d="M4.8 16L0 16L0 12A12 12 0 0 1 8.71 0.46L9.87 5.12A7.2 7.2 0 0 0 4.8 12Z"/><path d="M14.13 5.12L15.29 0.46A12 12 0 0 1 24 12L24 16L19.2 16L19.2 12A7.2 7.2 0 0 0 14.13 5.12Z"/></g><path fill="#FF7433" d="M10.65 4.93L9.24 -0.7A13 13 0 0 1 14.76 -0.7L13.35 4.93A7.2 7.2 0 0 0 10.65 4.93Z"/></g><g fill="#F3EEE7"><path d="M28.61 20.79V3.2H31.56V5.32H31.75Q31.97 4.86 32.4 4.33Q32.82 3.8 33.55 3.42Q34.28 3.04 35.41 3.04Q36.89 3.04 38.08 3.8Q39.27 4.55 39.97 6.02Q40.68 7.48 40.68 9.62Q40.68 11.73 39.99 13.21Q39.3 14.68 38.1 15.46Q36.91 16.23 35.4 16.23Q34.31 16.23 33.58 15.86Q32.86 15.48 32.41 14.96Q31.97 14.44 31.75 13.97H31.62V20.79ZM34.57 13.76Q35.57 13.76 36.24 13.22Q36.91 12.68 37.25 11.74Q37.6 10.8 37.6 9.61Q37.6 8.42 37.25 7.49Q36.91 6.57 36.24 6.04Q35.58 5.51 34.57 5.51Q33.6 5.51 32.93 6.02Q32.26 6.52 31.91 7.44Q31.56 8.36 31.56 9.61Q31.56 10.85 31.91 11.78Q32.26 12.71 32.94 13.24Q33.61 13.76 34.57 13.76Z"/><path d="M47.4 16.25Q45.52 16.25 44.14 15.43Q42.77 14.6 42.02 13.11Q41.27 11.63 41.27 9.66Q41.27 7.68 42.02 6.18Q42.77 4.69 44.14 3.86Q45.52 3.04 47.4 3.04Q49.27 3.04 50.65 3.86Q52.02 4.69 52.78 6.18Q53.53 7.68 53.53 9.66Q53.53 11.63 52.78 13.11Q52.02 14.6 50.65 15.43Q49.27 16.25 47.4 16.25ZM47.4 13.82Q48.44 13.82 49.11 13.27Q49.79 12.71 50.13 11.76Q50.46 10.81 50.46 9.66Q50.46 8.48 50.13 7.53Q49.79 6.58 49.11 6.02Q48.44 5.47 47.4 5.47Q46.38 5.47 45.69 6.02Q45 6.58 44.67 7.53Q44.33 8.48 44.33 9.66Q44.33 10.81 44.67 11.76Q45 12.71 45.69 13.27Q46.38 13.82 47.4 13.82Z"/><path d="M57.61 8.51V16H54.6V3.2H57.55V5.39H57.7Q58.14 4.31 59.07 3.68Q60 3.04 61.44 3.04Q62.77 3.04 63.76 3.6Q64.74 4.16 65.28 5.24Q65.83 6.33 65.83 7.86V16H62.82V8.33Q62.82 7.05 62.15 6.32Q61.49 5.59 60.32 5.59Q59.53 5.59 58.92 5.94Q58.31 6.28 57.96 6.93Q57.61 7.57 57.61 8.51Z"/><path d="M73.67 3.2V5.54H66.33V3.2ZM68.13 0.15H71.14V12.15Q71.14 12.91 71.47 13.27Q71.81 13.63 72.53 13.63Q72.72 13.63 72.96 13.6Q73.2 13.56 73.4 13.52L73.91 15.87Q73.43 16.02 72.94 16.1Q72.45 16.17 71.95 16.17Q70.17 16.17 69.15 15.23Q68.13 14.28 68.13 12.65Z"/></g></svg>
+      <span>Licence MIT</span>
+      <span class="credit">Conçu par Régis KIKI · <a href="https://regiskiki.me" rel="author">regiskiki.me&nbsp;↗</a></span>
+    </footer>
+  </div>
+</section>
+
+</body>
+</html>
