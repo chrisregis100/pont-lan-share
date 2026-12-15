@@ -753,12 +753,30 @@ export function QrScreen() {
   );
 }
 
+async function waitForCamera(): Promise<boolean> {
+  try {
+    await ensureCamera(true);
+    return true;
+  } catch {
+    // La boîte Android est affichée. On attend l'accord avant d'ouvrir le flux.
+  }
+  for (let attempt = 0; attempt < 80; attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    try {
+      await ensureCamera(false);
+      return true;
+    } catch {
+      // encore en attente
+    }
+  }
+  return false;
+}
+
 export function ScanScreen() {
   const pont = usePont();
   const addAddress = pont.addAddress;
   const [hint, setHint] = useState("Placez le QR code de l’autre appareil dans le cadre");
   useEffect(() => {
-    void ensureCamera().catch(() => undefined);
     const video = document.querySelector<HTMLVideoElement>("#pont-scan");
     if (!video) return;
     let stream: MediaStream | null = null;
@@ -787,12 +805,28 @@ export function ScanScreen() {
       }
       frame = requestAnimationFrame(tick);
     };
-    void navigator.mediaDevices?.getUserMedia({ video: { facingMode: "environment" } }).then((media) => {
-      stream = media;
-      video.srcObject = media;
-      void video.play();
-      frame = requestAnimationFrame(tick);
-    }).catch(() => setHint("La caméra est indisponible. Saisissez une adresse IP."));
+    const start = async () => {
+      const granted = await waitForCamera();
+      if (stopped) return;
+      if (!granted) {
+        setHint("La caméra est indisponible. Saisissez une adresse IP.");
+        return;
+      }
+      try {
+        const media = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+        if (stopped) {
+          media.getTracks().forEach((track) => track.stop());
+          return;
+        }
+        stream = media;
+        video.srcObject = media;
+        await video.play();
+        frame = requestAnimationFrame(tick);
+      } catch {
+        if (!stopped) setHint("La caméra est indisponible. Saisissez une adresse IP.");
+      }
+    };
+    void start();
     return () => {
       stopped = true;
       cancelAnimationFrame(frame);

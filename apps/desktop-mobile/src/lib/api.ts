@@ -102,9 +102,9 @@ export async function openDownloadFolder(): Promise<void> {
   return invoke("open_download_folder");
 }
 
-export async function ensureCamera(): Promise<void> {
+export async function ensureCamera(request = true): Promise<void> {
   if (!isTauri()) return;
-  await invoke("ensure_camera");
+  await invoke("ensure_camera", { request });
 }
 
 export async function pickFilePaths(): Promise<string[]> {

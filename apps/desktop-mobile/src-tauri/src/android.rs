@@ -4,9 +4,15 @@
 //! détruit pas en quittant la fonction.
 
 use std::path::Path;
+use std::sync::Mutex;
 
-use jni::objects::{JObject, JString, JValue};
+use jni::objects::{GlobalRef, JObject, JString, JValue};
 use jni::JavaVM;
+
+/// Classe résolue via le class loader de l'application. `FindClass` sur un
+/// thread attaché depuis Rust utilise le class loader système et ne voit pas
+/// `PontBridge`.
+static BRIDGE_CLASS: Mutex<Option<GlobalRef>> = Mutex::new(None);
 
 fn with_activity<T>(
     body: impl FnOnce(&mut jni::JNIEnv, &JObject) -> Result<T, String>,
@@ -33,6 +39,37 @@ fn check_status(value: String) -> Result<String, String> {
     }
 }
 
+fn bridge_class(env: &mut jni::JNIEnv, activity: &JObject) -> Result<GlobalRef, String> {
+    if let Some(class) = BRIDGE_CLASS.lock().map_err(|error| error.to_string())?.clone() {
+        return Ok(class);
+    }
+    let loader = env
+        .call_method(activity, "getClassLoader", "()Ljava/lang/ClassLoader;", &[])
+        .and_then(|value| value.l())
+        .map_err(|error| error.to_string())?;
+    let name = env
+        .new_string("app.pont.local.PontBridge")
+        .map_err(|error| error.to_string())?;
+    let class = env
+        .call_method(
+            &loader,
+            "loadClass",
+            "(Ljava/lang/String;)Ljava/lang/Class;",
+            &[JValue::Object(&name)],
+        )
+        .and_then(|value| value.l())
+        .map_err(|error| error.to_string())?;
+    if env.exception_check().unwrap_or(false) {
+        env.exception_clear().ok();
+        return Err("PontBridge introuvable".into());
+    }
+    let global = env
+        .new_global_ref(&class)
+        .map_err(|error| error.to_string())?;
+    *BRIDGE_CLASS.lock().map_err(|error| error.to_string())? = Some(global.clone());
+    Ok(global)
+}
+
 fn call_bridge(
     env: &mut jni::JNIEnv,
     activity: &JObject,
@@ -40,11 +77,12 @@ fn call_bridge(
     signature: &str,
     extra: &[JValue],
 ) -> Result<String, String> {
+    let class = bridge_class(env, activity)?;
     let mut args = Vec::with_capacity(1 + extra.len());
     args.push(JValue::Object(activity));
     args.extend_from_slice(extra);
     let value = env
-        .call_static_method("app/pont/local/PontBridge", method, signature, &args)
+        .call_static_method(&class, method, signature, &args)
         .map_err(|error| error.to_string())?;
     if env.exception_check().unwrap_or(false) {
         env.exception_clear().ok();
@@ -71,14 +109,14 @@ pub fn acquire_multicast() -> Result<(), String> {
     })
 }
 
-pub fn ensure_camera() -> Result<(), String> {
+pub fn ensure_camera(request: bool) -> Result<(), String> {
     with_activity(|env, activity| {
         call_bridge(
             env,
             activity,
             "ensureCamera",
-            "(Landroid/app/Activity;)Ljava/lang/String;",
-            &[],
+            "(Landroid/app/Activity;Z)Ljava/lang/String;",
+            &[JValue::Bool(u8::from(request))],
         )?;
         Ok(())
     })

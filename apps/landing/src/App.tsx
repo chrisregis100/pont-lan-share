@@ -36,7 +36,8 @@ const PLATFORMS: Platform[] = [
 ];
 
 export function App() {
-  const presence = usePresence();
+  const presence = useOsPresence();
+  const extras = useExtraPresence();
   const visitor = useVisitorOs();
   const primary = fileFor(visitor);
   const shotRef = useRef<HTMLDivElement>(null);
@@ -205,12 +206,14 @@ export function App() {
                 </DownloadLink>
                 <span className="dl-file">
                   {installerLine(primary)}
-                  {primary.also?.map((extra) => (
-                    <a key={extra.filename} href={downloadUrl(extra.filename)} download>
-                      {" · "}
-                      {extra.label}
-                    </a>
-                  ))}
+                  {primary.also?.map((extra) =>
+                    extraIsOn(extra.filename, extras) ? (
+                      <a key={extra.filename} href={downloadUrl(extra.filename)} download>
+                        {" · "}
+                        {extra.label}
+                      </a>
+                    ) : null,
+                  )}
                 </span>
               </div>
               {primary.os === "windows" ? (
@@ -227,7 +230,7 @@ export function App() {
             </div>
             <ul className="platforms" aria-label="Plateformes">
               {PLATFORMS.map((platform) => (
-                <PlatformRow key={platform.label} platform={platform} presence={presence} />
+                <PlatformRow key={platform.label} platform={platform} presence={presence} extras={extras} />
               ))}
             </ul>
           </div>
@@ -438,9 +441,11 @@ function OsMark({ os }: { os: Os }) {
 function PlatformRow({
   platform,
   presence,
+  extras,
 }: {
   platform: Platform;
   presence: Partial<Record<Os, Presence>>;
+  extras: Record<string, Presence>;
 }) {
   const file = fileFor(platform.os);
   const on = platformIsOn(platform.os, presence);
@@ -464,11 +469,13 @@ function PlatformRow({
         <span className="platform-name">{name}</span>
       )}
       {on
-        ? file.also?.map((extra) => (
-            <a key={extra.filename} className="platform-alt" href={downloadUrl(extra.filename)} download>
-              {extra.label}
-            </a>
-          ))
+        ? file.also?.map((extra) =>
+            extraIsOn(extra.filename, extras) ? (
+              <a key={extra.filename} className="platform-alt" href={downloadUrl(extra.filename)} download>
+                {extra.label}
+              </a>
+            ) : null,
+          )
         : null}
       <span className={on ? "badge badge--on" : "badge"}>{on ? "Disponible" : "Bientôt"}</span>
     </li>
@@ -496,6 +503,8 @@ function detectOs(): Os {
   const platform = navigator.platform || "";
   if (/Android/i.test(ua)) return "android";
   if (/iPhone|iPad|iPod/i.test(ua)) return "windows";
+  // iPadOS en mode bureau se présente comme un Mac, avec un écran tactile.
+  if (navigator.maxTouchPoints > 1 && (/Mac/i.test(platform) || /Mac OS X/i.test(ua))) return "windows";
   if (/Mac/i.test(platform) || /Mac OS X/i.test(ua)) return "macos";
   if (/Linux/i.test(platform) || /Linux/i.test(ua)) return "linux";
   if (/Win/i.test(platform)) return "windows";
@@ -512,7 +521,7 @@ function downloadUrl(filename: string): string {
   return `/downloads/${filename.split("/").map((part) => encodeURIComponent(part)).join("/")}`;
 }
 
-function usePresence(): Partial<Record<Os, Presence>> {
+function useOsPresence(): Partial<Record<Os, Presence>> {
   const [presence, setPresence] = useState<Partial<Record<Os, Presence>>>({});
   useLayoutEffect(() => {
     let cancelled = false;
@@ -532,6 +541,33 @@ function usePresence(): Partial<Record<Os, Presence>> {
     };
   }, []);
   return presence;
+}
+
+function useExtraPresence(): Record<string, Presence> {
+  const [presence, setPresence] = useState<Record<string, Presence>>({});
+  useLayoutEffect(() => {
+    let cancelled = false;
+    const names = FILES.flatMap((file) => file.also?.map((extra) => extra.filename) ?? []);
+    void (async () => {
+      const next: Record<string, Presence> = {};
+      for (const name of names) next[name] = "checking";
+      if (!cancelled) setPresence({ ...next });
+      await Promise.all(
+        names.map(async (name) => {
+          next[name] = await installerIsPresent(name);
+        }),
+      );
+      if (!cancelled) setPresence({ ...next });
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  return presence;
+}
+
+function extraIsOn(filename: string, extras: Record<string, Presence>): boolean {
+  return extras[filename] !== "missing";
 }
 
 function responseIsInstaller(response: Response): boolean {

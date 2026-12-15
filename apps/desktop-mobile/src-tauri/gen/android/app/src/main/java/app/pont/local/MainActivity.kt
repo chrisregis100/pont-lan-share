@@ -10,11 +10,22 @@ class MainActivity : TauriActivity() {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
     PontBridge.acquireMulticast(this)
+    PontBridge.requestLegacyStorage(this)
     ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { view, insets ->
       val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
       view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
       insets
     }
+  }
+
+  @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+  override fun onRequestPermissionsResult(
+    requestCode: Int,
+    permissions: Array<out String>,
+    grantResults: IntArray,
+  ) {
+    super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+    PontBridge.onPermissionResult(requestCode)
   }
 
   override fun onResume() {

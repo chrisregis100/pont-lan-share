@@ -364,10 +364,14 @@ fn qr_payload(state: tauri::State<'_, AppState>) -> Result<String, String> {
 }
 
 #[tauri::command]
-fn ensure_camera() -> Result<(), String> {
+fn ensure_camera(request: bool) -> Result<(), String> {
     #[cfg(target_os = "android")]
     {
-        android::ensure_camera()?;
+        android::ensure_camera(request)?;
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = request;
     }
     Ok(())
 }
@@ -386,6 +390,7 @@ async fn materialize_paths(app: AppHandle, paths: Vec<String>) -> Result<Vec<Str
             .map_err(|error| error.to_string())?
             .join("envoi");
         std::fs::create_dir_all(&dir).map_err(|error| error.to_string())?;
+        sweep_send_cache(&dir);
         return tauri::async_runtime::spawn_blocking(move || android::materialize_paths(&dir, &paths))
             .await
             .map_err(|error| error.to_string())?;
@@ -394,6 +399,34 @@ async fn materialize_paths(app: AppHandle, paths: Vec<String>) -> Result<Vec<Str
     {
         let _ = app;
         Ok(paths)
+    }
+}
+
+#[cfg(target_os = "android")]
+fn sweep_send_cache(dir: &std::path::Path) {
+    let Some(cutoff) = std::time::SystemTime::now().checked_sub(std::time::Duration::from_secs(24 * 60 * 60)) else {
+        return;
+    };
+    clear_directory_if(dir, |modified| modified < cutoff);
+}
+
+#[cfg(target_os = "android")]
+fn clear_directory(dir: &std::path::Path) {
+    clear_directory_if(dir, |_| true);
+}
+
+#[cfg(target_os = "android")]
+fn clear_directory_if(dir: &std::path::Path, remove: impl Fn(std::time::SystemTime) -> bool) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let Ok(modified) = entry.metadata().and_then(|meta| meta.modified()) else {
+            continue;
+        };
+        if remove(modified) {
+            let _ = std::fs::remove_file(entry.path());
+        }
     }
 }
 
@@ -435,8 +468,13 @@ pub fn run() {
         ])
         .setup(|app| {
             #[cfg(target_os = "android")]
-            if let Err(error) = android::acquire_multicast() {
-                eprintln!("verrou multicast : {error}");
+            {
+                if let Err(error) = android::acquire_multicast() {
+                    eprintln!("verrou multicast : {error}");
+                }
+                if let Ok(cache) = app.path().app_cache_dir() {
+                    clear_directory(&cache.join("envoi"));
+                }
             }
             let (sender, receiver) = watch::channel(Boot::Pending);
             app.manage(AppState { boot: receiver });

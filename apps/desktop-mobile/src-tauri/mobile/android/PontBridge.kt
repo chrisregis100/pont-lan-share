@@ -2,6 +2,7 @@ package app.pont.local
 
 import android.app.Activity
 import android.app.DownloadManager
+import android.content.ContentResolver
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -10,6 +11,7 @@ import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Environment
+import android.os.Looper
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import androidx.core.app.ActivityCompat
@@ -27,6 +29,8 @@ import java.io.FileOutputStream
  */
 object PontBridge {
     private const val CAMERA_REQUEST = 41
+    private const val STORAGE_REQUEST = 42
+    private val permissionLock = Object()
     private var multicast: WifiManager.MulticastLock? = null
 
     @JvmStatic
@@ -57,23 +61,46 @@ object PontBridge {
     }
 
     @JvmStatic
-    fun ensureCamera(activity: Activity): String {
+    fun onPermissionResult(requestCode: Int) {
+        if (requestCode != CAMERA_REQUEST && requestCode != STORAGE_REQUEST) return
+        synchronized(permissionLock) { permissionLock.notifyAll() }
+    }
+
+    /**
+     * `request` affiche la boîte une fois. Les appels suivants ne font que
+     * relire l'état, pour que l'interface attende l'accord avant `getUserMedia`
+     * sans rouvrir la boîte si l'utilisateur refuse.
+     */
+    @JvmStatic
+    fun ensureCamera(activity: Activity, request: Boolean): String {
         return try {
-            val granted = ContextCompat.checkSelfPermission(
-                activity,
-                android.Manifest.permission.CAMERA,
-            ) == PackageManager.PERMISSION_GRANTED
-            if (!granted) {
-                ActivityCompat.requestPermissions(
-                    activity,
-                    arrayOf(android.Manifest.permission.CAMERA),
-                    CAMERA_REQUEST,
-                )
+            if (hasPermission(activity, android.Manifest.permission.CAMERA)) return "ok"
+            if (request) {
+                val ask = Runnable {
+                    ActivityCompat.requestPermissions(
+                        activity,
+                        arrayOf(android.Manifest.permission.CAMERA),
+                        CAMERA_REQUEST,
+                    )
+                }
+                if (Looper.myLooper() == Looper.getMainLooper()) ask.run() else activity.runOnUiThread(ask)
             }
-            "ok"
+            "error:caméra en attente"
         } catch (error: Exception) {
             "error:" + (error.message ?: "caméra")
         }
+    }
+
+    /** Demande le stockage public sur API 24–28, sans bloquer le fil de l'interface. */
+    @JvmStatic
+    fun requestLegacyStorage(activity: Activity) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) return
+        if (hasPermission(activity, android.Manifest.permission.WRITE_EXTERNAL_STORAGE)) return
+        ActivityCompat.requestPermissions(
+            activity,
+            arrayOf(android.Manifest.permission.WRITE_EXTERNAL_STORAGE),
+            STORAGE_REQUEST,
+        )
     }
 
     @JvmStatic
@@ -131,6 +158,11 @@ object PontBridge {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 publishMediaStore(context, source, type)
             } else {
+                val activity = context as? Activity
+                    ?: return "error:activité indisponible"
+                if (!awaitPermission(activity, android.Manifest.permission.WRITE_EXTERNAL_STORAGE, STORAGE_REQUEST)) {
+                    return "error:autorisation de stockage refusée"
+                }
                 publishLegacy(source)
             }
         } catch (error: Exception) {
@@ -148,13 +180,54 @@ object PontBridge {
         val resolver = context.contentResolver
         val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
             ?: return "error:MediaStore a refusé le fichier"
-        resolver.openOutputStream(uri)?.use { output ->
-            source.inputStream().use { input -> input.copyTo(output) }
-        } ?: return "error:écriture MediaStore impossible"
-        values.clear()
-        values.put(MediaStore.Downloads.IS_PENDING, 0)
-        resolver.update(uri, values, null, null)
-        return uri.toString()
+        try {
+            val output = resolver.openOutputStream(uri)
+                ?: return abandon(resolver, uri, "error:écriture MediaStore impossible")
+            output.use { stream ->
+                source.inputStream().use { input -> input.copyTo(stream) }
+            }
+            val done = ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }
+            if (resolver.update(uri, done, null, null) != 1) {
+                return abandon(resolver, uri, "error:finalisation MediaStore impossible")
+            }
+            uri.toString()
+        } catch (error: Exception) {
+            abandon(resolver, uri, null)
+            "error:" + (error.message ?: "MediaStore")
+        }
+    }
+
+    private fun abandon(resolver: ContentResolver, uri: Uri, message: String?): String {
+        resolver.delete(uri, null, null)
+        return message ?: "error:MediaStore"
+    }
+
+    private fun hasPermission(context: Context, permission: String): Boolean {
+        return ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+    }
+
+    /**
+     * Affiche la demande puis attend la réponse, sans perdre le signal si
+     * l'utilisateur répond avant le `wait`. Sur le fil de l'interface, on ne
+     * bloque pas : la boîte ne pourrait plus s'afficher.
+     */
+    private fun awaitPermission(activity: Activity, permission: String, requestCode: Int): Boolean {
+        if (hasPermission(activity, permission)) return true
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            ActivityCompat.requestPermissions(activity, arrayOf(permission), requestCode)
+            return false
+        }
+        synchronized(permissionLock) {
+            activity.runOnUiThread {
+                ActivityCompat.requestPermissions(activity, arrayOf(permission), requestCode)
+            }
+            try {
+                permissionLock.wait(30_000)
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+            }
+        }
+        return hasPermission(activity, permission)
     }
 
     private fun publishLegacy(source: File): String {

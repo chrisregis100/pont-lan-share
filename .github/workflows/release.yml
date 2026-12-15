@@ -301,18 +301,25 @@ jobs:
           path: ${{ steps.apk.outputs.fichier }}
           if-no-files-found: error
 
+  publish-android:
+    name: APK sur la release
+    needs: [build, android]
+    if: always() && github.ref_type == 'tag' && needs.android.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: Pont_*_universal.apk
+          merge-multiple: true
+
       - name: Joindre l'APK à la release
-        if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          APK="${{ steps.apk.outputs.fichier }}"
-          for _ in $(seq 1 40); do
-            if gh release upload "$GITHUB_REF_NAME" "$APK" --clobber; then
-              exit 0
-            fi
-            sleep 30
-          done
-          echo "La release n'a pas accepté l'APK." >&2
-          exit 1
+          APK="$(find . -type f -name 'Pont_*_universal.apk' | head -n 1)"
+          if [ -z "$APK" ]; then
+            echo "APK absent des artefacts." >&2
+            exit 1
+          fi
+          gh release upload "$GITHUB_REF_NAME" "$APK" --clobber
