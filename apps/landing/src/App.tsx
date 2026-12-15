@@ -386,6 +386,14 @@ function DownloadLink({
   className: string;
   children: ReactNode;
 }) {
+  const ready = presence === "ready" && file.filename.length > 0;
+  if (ready) {
+    return (
+      <a className={className} href={downloadUrl(file.filename)} download>
+        {children}
+      </a>
+    );
+  }
   const missing = presence === "missing" || file.filename.length === 0;
   if (missing) {
     return (
@@ -395,9 +403,9 @@ function DownloadLink({
     );
   }
   return (
-    <a className={className} href={downloadUrl(file.filename)} download>
+    <span className={className} aria-busy="true" aria-disabled="true">
       {children}
-    </a>
+    </span>
   );
 }
 
@@ -423,7 +431,7 @@ function PlatformRow({
   return (
     <li className={className}>
       {href ? (
-        <a href={href} download style={{ display: "contents" }}>
+        <a href={href} download>
           {body}
         </a>
       ) : body}
@@ -432,7 +440,6 @@ function PlatformRow({
 }
 
 function platformIsOn(os: Os | null, presence: Partial<Record<Os, Presence>>): boolean {
-  if (os === "windows") return presence.windows !== "missing";
   if (!os) return false;
   return presence[os] === "ready";
 }
