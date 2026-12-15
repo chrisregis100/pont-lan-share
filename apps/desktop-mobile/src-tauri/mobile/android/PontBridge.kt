@@ -32,7 +32,8 @@ object PontBridge {
     private const val STORAGE_REQUEST = 42
     private val storageLock = Object()
     private var storageWaiting = false
-    private var storageAnswered = false
+    /** Avance à chaque résultat, pour qu'un refus ne bloque pas la demande suivante. */
+    private var storageGeneration = 0
     private var multicast: WifiManager.MulticastLock? = null
 
     @JvmStatic
@@ -67,7 +68,7 @@ object PontBridge {
         if (requestCode != STORAGE_REQUEST) return
         synchronized(storageLock) {
             storageWaiting = false
-            storageAnswered = true
+            storageGeneration += 1
             storageLock.notifyAll()
         }
     }
@@ -104,7 +105,7 @@ object PontBridge {
         val permission = android.Manifest.permission.WRITE_EXTERNAL_STORAGE
         if (hasPermission(activity, permission)) return
         synchronized(storageLock) {
-            if (storageWaiting || storageAnswered) return
+            if (storageWaiting) return
             storageWaiting = true
         }
         ActivityCompat.requestPermissions(activity, arrayOf(permission), STORAGE_REQUEST)
@@ -214,9 +215,10 @@ object PontBridge {
     }
 
     /**
-     * Attend l'accord ou le refus réel, pas un délai.
-     * La boîte est souvent déjà ouverte au lancement : un `wait` de 30 s
-     * expirait avant le geste, et ce fichier reçu n'était plus recopié.
+     * Attend l'accord ou le refus de la demande en cours, pas un délai.
+     * Un refus n'empêche pas de redemander au fichier suivant.
+     * La boîte est souvent déjà ouverte au lancement : on attend ce résultat
+     * au lieu d'abandonner au bout de 30 s.
      * Seul le résultat stockage réveille l'attente (pas la caméra).
      * Sur le fil de l'interface, on ne bloque pas : la boîte ne pourrait plus s'afficher.
      */
@@ -227,7 +229,8 @@ object PontBridge {
             return false
         }
         synchronized(storageLock) {
-            if (!hasPermission(activity, permission) && !storageWaiting && !storageAnswered) {
+            val seen = storageGeneration
+            if (!hasPermission(activity, permission) && !storageWaiting) {
                 storageWaiting = true
                 activity.runOnUiThread {
                     if (hasPermission(activity, permission)) {
@@ -237,7 +240,7 @@ object PontBridge {
                     }
                 }
             }
-            while (!hasPermission(activity, permission) && !storageAnswered) {
+            while (!hasPermission(activity, permission) && storageGeneration == seen) {
                 if (activity.isDestroyed) break
                 try {
                     storageLock.wait(60_000)
