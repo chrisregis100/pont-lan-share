@@ -86,6 +86,7 @@ impl Node {
             chunk_delay: config.chunk_delay,
             verifying: std::sync::Mutex::new(std::collections::HashSet::new()),
             probe_block: std::sync::Mutex::new(std::collections::HashMap::new()),
+            on_file_saved: config.on_file_saved,
         });
 
         let port = crate::server::spawn(inner.clone(), config.https_port).await?;
@@ -325,6 +326,18 @@ impl Node {
             .as_ref()
             .map(|runtime| runtime.info())
     }
+
+    /// Chemins encore servis par le partage navigateur. Le cache d'envoi
+    /// Android ne doit pas les effacer tant que la session est ouverte.
+    pub fn shared_file_paths(&self) -> Vec<PathBuf> {
+        self.inner
+            .browser
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .as_ref()
+            .map(|runtime| runtime.files.iter().map(|file| file.path.clone()).collect())
+            .unwrap_or_default()
+    }
 }
 
 impl NodeConfig {
@@ -340,6 +353,7 @@ impl NodeConfig {
             ask_confirmation: true,
             visible: true,
             chunk_delay: Duration::ZERO,
+            on_file_saved: None,
         }
     }
 }

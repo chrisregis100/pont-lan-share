@@ -468,6 +468,7 @@ async fn upload(
         let _ = tokio::fs::remove_file(&partial).await;
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     }
+    node.note_saved_file(&dest, &prepared.file_type);
     mark_status(&session, &query.file_id, "done");
     node.mark_file(&session.transfer_id, &query.file_id, "done");
     node.remember(

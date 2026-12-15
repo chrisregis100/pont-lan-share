@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import QRCode from "qrcode";
 import jsQR from "jsqr";
 import type { HistoryEntry, Peer, Settings, TransferSnapshot } from "@pont/protocol";
-import { qrPayload } from "./lib/api";
+import { ensureCamera, qrPayload } from "./lib/api";
 import {
   dayLabel,
   directionLabel,
@@ -509,10 +509,11 @@ export function SettingsView() {
           <div className="srow">
             <div className="grow">
               <div className="bs">Dossier de réception</div>
-              <div className="cap muted">{shortDir(settings.downloadDir)}</div>
+              <div className="cap muted">{platform === "android" ? "Téléchargements/Pont" : shortDir(settings.downloadDir)}</div>
             </div>
-            <FolderButton current={settings} />
+            {platform === "android" ? null : <FolderButton current={settings} />}
           </div>
+          {platform === "android" ? <p className="cap muted">Les fichiers reçus sont copiés dans le dossier public Téléchargements, dans Pont.</p> : null}
           <div className="srow">
             <div className="grow">
               <div className="bs">Demander confirmation</div>
@@ -752,6 +753,25 @@ export function QrScreen() {
   );
 }
 
+async function waitForCamera(): Promise<boolean> {
+  try {
+    await ensureCamera(true);
+    return true;
+  } catch {
+    // La boîte Android est affichée. On attend l'accord avant d'ouvrir le flux.
+  }
+  for (let attempt = 0; attempt < 80; attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    try {
+      await ensureCamera(false);
+      return true;
+    } catch {
+      // encore en attente
+    }
+  }
+  return false;
+}
+
 export function ScanScreen() {
   const pont = usePont();
   const addAddress = pont.addAddress;
@@ -785,12 +805,28 @@ export function ScanScreen() {
       }
       frame = requestAnimationFrame(tick);
     };
-    void navigator.mediaDevices?.getUserMedia({ video: { facingMode: "environment" } }).then((media) => {
-      stream = media;
-      video.srcObject = media;
-      void video.play();
-      frame = requestAnimationFrame(tick);
-    }).catch(() => setHint("La caméra est indisponible. Saisissez une adresse IP."));
+    const start = async () => {
+      const granted = await waitForCamera();
+      if (stopped) return;
+      if (!granted) {
+        setHint("La caméra est indisponible. Saisissez une adresse IP.");
+        return;
+      }
+      try {
+        const media = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+        if (stopped) {
+          media.getTracks().forEach((track) => track.stop());
+          return;
+        }
+        stream = media;
+        video.srcObject = media;
+        await video.play();
+        frame = requestAnimationFrame(tick);
+      } catch {
+        if (!stopped) setHint("La caméra est indisponible. Saisissez une adresse IP.");
+      }
+    };
+    void start();
     return () => {
       stopped = true;
       cancelAnimationFrame(frame);

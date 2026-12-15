@@ -2,8 +2,13 @@ import { useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } fr
 import downloads from "../downloads.json";
 import sprite from "./sprite.svg?raw";
 
-type Os = "windows" | "macos" | "linux";
+type Os = "windows" | "macos" | "linux" | "android";
 type Presence = "checking" | "ready" | "missing";
+
+interface ExtraFile {
+  filename: string;
+  label: string;
+}
 
 interface DownloadFile {
   os: Os;
@@ -11,12 +16,14 @@ interface DownloadFile {
   label: string;
   detail: string;
   sizeLabel?: string;
+  installNote?: string;
+  also?: ExtraFile[];
 }
 
 const FILES = downloads.files as DownloadFile[];
 
 interface Platform {
-  os: Os | null;
+  os: Os;
   label: string;
   icon: "windows" | "monitor" | "phone";
 }
@@ -25,12 +32,14 @@ const PLATFORMS: Platform[] = [
   { os: "windows", label: "Windows", icon: "windows" },
   { os: "macos", label: "macOS", icon: "monitor" },
   { os: "linux", label: "Linux", icon: "monitor" },
-  { os: null, label: "Android", icon: "phone" },
+  { os: "android", label: "Android", icon: "phone" },
 ];
 
 export function App() {
-  const presence = usePresence();
-  const windows = fileFor("windows");
+  const presence = useOsPresence();
+  const extras = useExtraPresence();
+  const visitor = useVisitorOs();
+  const primary = fileFor(visitor);
   const shotRef = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
@@ -67,9 +76,9 @@ export function App() {
             <div className="hero-side">
               <p className="hero-lede">Envoie des fichiers entre téléphone, PC et navigateur sur le même réseau local. Sans internet, sans compte, sans câble.</p>
               <div className="hero-cta">
-                <DownloadLink file={windows} presence={presence.windows} className="btn btn-primary">
-                  <Glyph id="windows" className="win-glyph" viewBox="0 0 16 16" />
-                  Télécharger pour Windows
+                <DownloadLink file={primary} presence={presence[primary.os]} className="btn btn-primary">
+                  <OsMark os={primary.os} />
+                  Télécharger pour {primary.label}
                 </DownloadLink>
                 <a className="btn btn-secondary" href="#comment">Comment ça marche</a>
               </div>
@@ -189,22 +198,39 @@ export function App() {
           <div className="dl-panel">
             <div>
               <h2 id="download-title">Télécharge Pont</h2>
-              <p className="dl-lede">Gratuit, sans compte et sans pub. Disponible sur Windows, les autres plateformes arrivent.</p>
+              <p className="dl-lede">Gratuit, sans compte et sans pub. Windows, macOS, Linux et Android.</p>
               <div className="dl-cta">
-                <DownloadLink file={windows} presence={presence.windows} className="btn btn-primary">
+                <DownloadLink file={primary} presence={presence[primary.os]} className="btn btn-primary">
                   <Glyph id="i-download" />
-                  Télécharger pour Windows
+                  Télécharger pour {primary.label}
                 </DownloadLink>
-                <span className="dl-file">{installerLine(windows)}</span>
+                <span className="dl-file">
+                  {installerLine(primary)}
+                  {primary.also?.map((extra) =>
+                    extraIsOn(extra.filename, extras) ? (
+                      <a key={extra.filename} href={downloadUrl(extra.filename)} download>
+                        {" · "}
+                        {extra.label}
+                      </a>
+                    ) : null,
+                  )}
+                </span>
               </div>
-              <p className="smartscreen">
-                <Glyph id="i-info" />
-                <span>Si Windows SmartScreen s’affiche au premier lancement, clique sur <q>Informations complémentaires</q>, puis <q>Exécuter quand même</q>.</span>
-              </p>
+              {primary.os === "windows" ? (
+                <p className="smartscreen">
+                  <Glyph id="i-info" />
+                  <span>Si Windows SmartScreen s’affiche au premier lancement, clique sur <q>Informations complémentaires</q>, puis <q>Exécuter quand même</q>.</span>
+                </p>
+              ) : (
+                <p className="smartscreen">
+                  <Glyph id="i-info" />
+                  <span>{primary.installNote}</span>
+                </p>
+              )}
             </div>
             <ul className="platforms" aria-label="Plateformes">
               {PLATFORMS.map((platform) => (
-                <PlatformRow key={platform.label} platform={platform} presence={presence} />
+                <PlatformRow key={platform.label} platform={platform} presence={presence} extras={extras} />
               ))}
             </ul>
           </div>
@@ -406,52 +432,83 @@ function DownloadLink({
   );
 }
 
+function OsMark({ os }: { os: Os }) {
+  if (os === "windows") return <Glyph id="windows" className="win-glyph" viewBox="0 0 16 16" />;
+  if (os === "android") return <Glyph id="i-phone" />;
+  return <Glyph id="i-download" />;
+}
+
 function PlatformRow({
   platform,
   presence,
+  extras,
 }: {
   platform: Platform;
   presence: Partial<Record<Os, Presence>>;
+  extras: Record<string, Presence>;
 }) {
+  const file = fileFor(platform.os);
   const on = platformIsOn(platform.os, presence);
-  const href = platformHref(platform.os, presence);
+  const href = on && file.filename ? downloadUrl(file.filename) : null;
   const className = on ? "platform platform--on" : "platform platform--soon";
-  const body = (
+  const name = (
     <>
       {platform.icon === "windows" ? <Glyph id="windows" className="win-glyph" viewBox="0 0 16 16" /> : null}
       {platform.icon === "monitor" ? <Glyph id="i-monitor" /> : null}
       {platform.icon === "phone" ? <Glyph id="i-phone" /> : null}
       {platform.label}
-      <span className={on ? "badge badge--on" : "badge"}>{on ? "Disponible" : "Bientôt"}</span>
     </>
   );
   return (
     <li className={className}>
       {href ? (
         <a href={href} download>
-          {body}
+          {name}
         </a>
-      ) : body}
+      ) : (
+        <span className="platform-name">{name}</span>
+      )}
+      {on
+        ? file.also?.map((extra) =>
+            extraIsOn(extra.filename, extras) ? (
+              <a key={extra.filename} className="platform-alt" href={downloadUrl(extra.filename)} download>
+                {extra.label}
+              </a>
+            ) : null,
+          )
+        : null}
+      <span className={on ? "badge badge--on" : "badge"}>{on ? "Disponible" : "Bientôt"}</span>
     </li>
   );
 }
 
-function platformIsOn(os: Os | null, presence: Partial<Record<Os, Presence>>): boolean {
-  if (!os) return false;
-  if (os === "windows") return presence.windows !== "missing";
-  return presence[os] === "ready";
-}
-
-function platformHref(os: Os | null, presence: Partial<Record<Os, Presence>>): string | null {
-  if (!os || os === "windows") return null;
-  const file = FILES.find((item) => item.os === os);
-  if (!file?.filename || presence[os] !== "ready") return null;
-  return downloadUrl(file.filename);
+function platformIsOn(os: Os, presence: Partial<Record<Os, Presence>>): boolean {
+  if (!fileFor(os).filename) return false;
+  return presence[os] !== "missing";
 }
 
 function installerLine(file: DownloadFile): string {
   if (!file.sizeLabel) return file.filename;
   return `${file.filename} · ${file.sizeLabel.replace(/ /g, "\u00A0")}`;
+}
+
+function useVisitorOs(): Os {
+  const [os] = useState<Os>(() => detectOs());
+  return os;
+}
+
+function detectOs(): Os {
+  if (typeof navigator === "undefined") return "windows";
+  const ua = navigator.userAgent || "";
+  const platform = navigator.platform || "";
+  if (/Android/i.test(ua)) return "android";
+  if (/iPhone|iPad|iPod/i.test(ua)) return "windows";
+  // iPadOS en mode bureau se présente comme un Mac, avec un écran tactile.
+  if (navigator.maxTouchPoints > 1 && (/Mac/i.test(platform) || /Mac OS X/i.test(ua))) return "windows";
+  if (/Mac/i.test(platform) || /Mac OS X/i.test(ua)) return "macos";
+  if (/Linux/i.test(platform) || /Linux/i.test(ua)) return "linux";
+  if (/Win/i.test(platform)) return "windows";
+  return "windows";
 }
 
 function fileFor(os: Os): DownloadFile {
@@ -464,7 +521,7 @@ function downloadUrl(filename: string): string {
   return `/downloads/${filename.split("/").map((part) => encodeURIComponent(part)).join("/")}`;
 }
 
-function usePresence(): Partial<Record<Os, Presence>> {
+function useOsPresence(): Partial<Record<Os, Presence>> {
   const [presence, setPresence] = useState<Partial<Record<Os, Presence>>>({});
   useLayoutEffect(() => {
     let cancelled = false;
@@ -484,6 +541,33 @@ function usePresence(): Partial<Record<Os, Presence>> {
     };
   }, []);
   return presence;
+}
+
+function useExtraPresence(): Record<string, Presence> {
+  const [presence, setPresence] = useState<Record<string, Presence>>({});
+  useLayoutEffect(() => {
+    let cancelled = false;
+    const names = FILES.flatMap((file) => file.also?.map((extra) => extra.filename) ?? []);
+    void (async () => {
+      const next: Record<string, Presence> = {};
+      for (const name of names) next[name] = "checking";
+      if (!cancelled) setPresence({ ...next });
+      await Promise.all(
+        names.map(async (name) => {
+          next[name] = await installerIsPresent(name);
+        }),
+      );
+      if (!cancelled) setPresence({ ...next });
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  return presence;
+}
+
+function extraIsOn(filename: string, extras: Record<string, Presence>): boolean {
+  return extras[filename] !== "missing";
 }
 
 function responseIsInstaller(response: Response): boolean {

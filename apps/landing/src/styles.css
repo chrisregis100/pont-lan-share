@@ -114,10 +114,12 @@
   .smartscreen q { color: var(--bone); quotes: "«\202F" "\202F»"; }
   .platforms { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line-dark); }
   .platform { display: flex; align-items: center; gap: 16px; height: 72px; border-bottom: 1px solid var(--line-dark); font: 500 17px/1 var(--sans); color: var(--white); }
-  .platform > a { display: flex; align-items: center; gap: 16px; flex: 1; min-width: 0; height: 100%; color: inherit; }
+  .platform > a, .platform-name { display: flex; align-items: center; gap: 16px; flex: 1; min-width: 0; height: 100%; color: inherit; }
+  .platform-alt { font: 500 13px/1 var(--mono); color: var(--ash); text-decoration: underline; text-underline-offset: 3px; }
   .dl-panel a:focus-visible { outline-color: var(--bone); }
   .platform .i, .platform .win-glyph { width: 20px; height: 20px; color: var(--ash); }
-  .platform--on .win-glyph { color: var(--white); }
+  .platform--on .win-glyph, .platform--on .i { color: var(--white); }
+  .platform--on .platform-alt { color: var(--bone); }
   .platform--soon { color: var(--ash); }
   .badge {
     margin-left: auto; height: 28px; padding: 0 12px; border-radius: 999px; border: 1px solid #3A3A3E;

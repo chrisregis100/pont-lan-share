@@ -6,9 +6,9 @@
 
 use std::collections::{HashMap, HashSet};
 use std::net::Ipv4Addr;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU16, Ordering};
-use std::sync::{Mutex, RwLock};
+use std::sync::{Arc, Mutex, RwLock};
 use std::time::{Duration, Instant};
 
 use tokio::sync::{broadcast, oneshot};
@@ -96,6 +96,11 @@ pub enum Decision {
 
 /// Paramètres de démarrage. Un dossier de données neuf repart des valeurs ici ;
 /// au lancement suivant, les réglages SQLite priment (sauf `force_alias`).
+/// Appelé quand un fichier reçu est complet sur le disque.
+/// Sur Android, la coque Tauri s'en sert pour le copier vers Téléchargements
+/// via MediaStore. Le cœur ne connaît pas Android.
+pub type SavedFileHook = Arc<dyn Fn(&Path, &str) + Send + Sync>;
+
 pub struct NodeConfig {
     pub data_dir: PathBuf,
     pub download_dir: PathBuf,
@@ -107,6 +112,7 @@ pub struct NodeConfig {
     pub ask_confirmation: bool,
     pub visible: bool,
     pub chunk_delay: Duration,
+    pub on_file_saved: Option<SavedFileHook>,
 }
 
 pub struct NodeInner {
@@ -134,6 +140,7 @@ pub struct NodeInner {
     pub chunk_delay: Duration,
     pub verifying: Mutex<HashSet<String>>,
     pub probe_block: Mutex<HashMap<String, Instant>>,
+    pub on_file_saved: Option<SavedFileHook>,
 }
 
 fn write_lock<T>(lock: &RwLock<T>) -> std::sync::RwLockWriteGuard<'_, T> {
@@ -163,6 +170,13 @@ impl NodeInner {
 
     pub fn is_visible(&self) -> bool {
         self.settings_snapshot().visible
+    }
+
+    /// `mime` est le type annoncé (par exemple `image/jpeg`).
+    pub fn note_saved_file(&self, path: &Path, mime: &str) {
+        if let Some(hook) = &self.on_file_saved {
+            hook(path, mime);
+        }
     }
 
     pub fn download_dir(&self) -> PathBuf {

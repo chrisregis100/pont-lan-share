@@ -1,6 +1,7 @@
 //! Deux nœuds sur localhost : ajout par adresse, acceptation, flux, SHA-256.
 
 use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use pont_core::{hash_bytes, Node, NodeConfig, PontError};
@@ -35,9 +36,16 @@ async fn two_nodes_accept_stream_and_match_sha256() {
     std::fs::write(&source, &bytes).unwrap();
     let expected = hash_bytes(&bytes);
 
-    let receiver = Node::start(config(&root.path().join("recv"), "Pixel de Régis", true))
-        .await
-        .unwrap();
+    let noted: Arc<Mutex<Vec<(PathBuf, String)>>> = Arc::new(Mutex::new(Vec::new()));
+    let mut receiver_config = config(&root.path().join("recv"), "Pixel de Régis", true);
+    let noted_hook = noted.clone();
+    receiver_config.on_file_saved = Some(Arc::new(move |path, mime| {
+        noted_hook
+            .lock()
+            .unwrap()
+            .push((path.to_path_buf(), mime.to_string()));
+    }));
+    let receiver = Node::start(receiver_config).await.unwrap();
     let sender = Node::start(config(&root.path().join("send"), "PC de Régis", true))
         .await
         .unwrap();
@@ -73,6 +81,11 @@ async fn two_nodes_accept_stream_and_match_sha256() {
     assert!(history.iter().any(|entry| {
         entry.file_name == "video-demo.bin" && entry.status == "done" && entry.direction == "in"
     }));
+    let notes = noted.lock().unwrap();
+    assert_eq!(notes.len(), 1);
+    assert_eq!(notes[0].0, saved);
+    assert!(!notes[0].1.is_empty());
+    drop(notes);
     receiver.shutdown();
     sender.shutdown();
 }

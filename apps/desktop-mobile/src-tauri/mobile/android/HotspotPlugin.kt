@@ -6,6 +6,7 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import androidx.annotation.RequiresApi
 
 /**
  * Squelette — pas encore enregistré dans l'activité Tauri.
@@ -21,6 +22,7 @@ import android.os.Looper
  * TODO phase 0 : enregistrer le plugin dans MainActivity et remonter
  * Reservation.wifiConfiguration vers la commande Rust `direct_plan`.
  */
+@RequiresApi(Build.VERSION_CODES.O)
 class HotspotPlugin(private val context: Context) {
     private var reservation: WifiManager.LocalOnlyHotspotReservation? = null
 

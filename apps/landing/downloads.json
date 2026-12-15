@@ -6,19 +6,38 @@
       "filename": "Pont_0.1.0_x64-setup.exe",
       "label": "Windows",
       "detail": "Installateur 64 bits",
-      "sizeLabel": "3,9 Mo"
+      "sizeLabel": "3,9 Mo",
+      "installNote": "Si Windows SmartScreen s’affiche au premier lancement, clique sur Informations complémentaires, puis Exécuter quand même."
     },
     {
       "os": "macos",
-      "filename": "Pont_0.1.0_aarch64.dmg",
+      "filename": "Pont_0.1.0_universal.dmg",
       "label": "macOS",
-      "detail": "Apple Silicon"
+      "detail": "Apple Silicon et Intel",
+      "sizeLabel": "9,6 Mo",
+      "installNote": "Image disque universelle, non signée. Au premier lancement : clic droit sur Pont, puis Ouvrir. Ou, dans le Terminal : xattr -dr com.apple.quarantine /Applications/Pont.app"
     },
     {
       "os": "linux",
       "filename": "Pont_0.1.0_amd64.AppImage",
       "label": "Linux",
-      "detail": "AppImage 64 bits"
+      "detail": "AppImage 64 bits",
+      "sizeLabel": "84,1 Mo",
+      "installNote": "Rendez l’AppImage exécutable : chmod +x Pont_0.1.0_amd64.AppImage, puis lancez-le.",
+      "also": [
+        {
+          "filename": "Pont_0.1.0_amd64.deb",
+          "label": ".deb"
+        }
+      ]
+    },
+    {
+      "os": "android",
+      "filename": "Pont_0.1.0_universal.apk",
+      "label": "Android",
+      "detail": "APK arm64, armv7 et x64",
+      "sizeLabel": "29,8 Mo",
+      "installNote": "Autorisez l’installation depuis des sources inconnues, puis ouvrez l’APK."
     }
   ]
 }

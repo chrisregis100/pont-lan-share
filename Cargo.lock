@@ -2900,6 +2900,8 @@ dependencies = [
 name = "pont"
 version = "0.1.0"
 dependencies = [
+ "jni",
+ "ndk-context",
  "pont-core",
  "serde",
  "serde_json",
