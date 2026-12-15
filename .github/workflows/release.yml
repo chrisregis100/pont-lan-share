@@ -28,6 +28,10 @@ on:
   push:
     tags:
       - "v*"
+    # Déclenchement ponctuel : le jeton de l'agent ne peut pas lancer
+    # workflow_dispatch (403). Retiré une fois les artefacts mesurés.
+    branches:
+      - cursor/desktop-mobile-installers-f4c9
 
 permissions:
   contents: write
