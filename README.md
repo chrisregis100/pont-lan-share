@@ -1,6 +1,12 @@
 # Pont
 
+[![Licence MIT](https://img.shields.io/badge/licence-MIT-0B0B0C)](LICENSE)
+[![Site](https://img.shields.io/badge/site-pont--lan--share.vercel.app-F3EEE7?labelColor=0B0B0C)](https://pont-lan-share.vercel.app)
+[![Étoiles GitHub](https://img.shields.io/github/stars/chrisregis100/pont-lan-share?style=flat&label=%C3%A9toiles&color=FF7433&labelColor=0B0B0C)](https://github.com/chrisregis100/pont-lan-share)
+
 Pont envoie des fichiers, des photos et du texte entre vos appareils, directement sur le réseau local, sans Internet et sans serveur extérieur. Le nom est provisoire. L'application est faite pour Régis KIKI.
+
+[Contribuer](CONTRIBUTING.md) · [Code de conduite](CODE_OF_CONDUCT.md) · [Sécurité](SECURITY.md) · [Licence MIT](LICENSE) · [Dépôt](https://github.com/chrisregis100/pont-lan-share) · [Issues](https://github.com/chrisregis100/pont-lan-share/issues/new/choose)
 
 Le fil de discussion reprend la forme publique du protocole [LocalSend v2](https://github.com/localsend/protocol). Le code de Pont est original et sous licence MIT. L'application LocalSend est sous GPL-3.0 : aucun de ses fichiers n'est copié ici.
 
@@ -156,6 +162,8 @@ L'APK est universel. S'il n'est pas installé depuis le Play Store, Android dema
 ## Page publique
 
 `apps/landing` est un site Vite statique, en français. Le bouton de téléchargement suit le système du visiteur (Windows, macOS, Linux ou Android ; Windows par défaut). Les liens pointent vers `/downloads/<fichier>`, lus depuis `apps/landing/downloads.json` (noms, notes d'installation et version). Une ligne reste **Bientôt** seulement si le fichier n'est pas servi.
+
+La page décrit aussi ce que Pont n'est pas, la sécurité (HTTPS auto-signé, code à 4 caractères, page navigateur en HTTP local), l'open source (licence MIT, étoile GitHub, contribution) et une FAQ. Le compteur d'étoiles vient de l'API GitHub et disparaît si elle ne répond pas.
 
 Les binaires ne sont pas dans git. Avant le déploiement, les copier dans `apps/landing/public/downloads/`. S'ils manquent, la page le dit au lieu d'ouvrir un lien cassé.
 

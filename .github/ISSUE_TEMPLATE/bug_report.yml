@@ -1,0 +1,41 @@
+name: Bug
+description: Quelque chose ne marche pas comme prévu.
+title: "bug: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Décrivez ce que vous avez vu, en français ou en anglais. N’y joignez pas les fichiers que vous transfériez, ni de secret.
+  - type: textarea
+    id: what
+    attributes:
+      label: Que s’est-il passé ?
+      description: Ce que vous avez fait, ce que vous attendiez, ce qui est arrivé.
+      placeholder: Les deux appareils sont sur le même Wi-Fi. L’envoi reste sur « en attente ».
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Système
+      options:
+        - Windows
+        - macOS
+        - Linux
+        - Android
+        - Navigateur (téléphone, sans l’application)
+        - Autre
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version de Pont
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Détails utiles
+      description: Message d’erreur, modèle d’appareil, même Wi-Fi ou non, installateur NSIS ou MSI. Pas de fichier personnel.

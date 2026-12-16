@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Lire le guide avant une grosse modification
+    url: https://github.com/chrisregis100/pont-lan-share/blob/main/CONTRIBUTING.md
+    about: Le point d’entrée est CONTRIBUTING.md. Les Discussions GitHub ne sont pas activées.
+  - name: Signaler une faille en privé
+    url: https://github.com/chrisregis100/pont-lan-share/security/advisories/new
+    about: TLS, jeton de la page navigateur, écriture de fichiers. Pas d’issue publique.
