@@ -163,6 +163,8 @@
   }
   .smartscreen .i { width: 18px; height: 18px; margin-top: 2px; color: var(--bone); }
   .smartscreen q { color: var(--bone); quotes: "«\202F" "\202F»"; }
+  .dl-policies { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 28px; font: 600 15px/1.4 var(--sans); }
+  .dl-policies a { color: var(--bone); text-decoration: underline; text-underline-offset: 3px; }
   .platforms { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line-dark); }
   .platform { display: flex; align-items: center; gap: 16px; height: 72px; border-bottom: 1px solid var(--line-dark); font: 500 17px/1 var(--sans); color: var(--white); }
   .platform > a, .platform-name { display: flex; align-items: center; gap: 16px; flex: 1; min-width: 0; height: 100%; color: inherit; }
@@ -182,7 +184,7 @@
   .footer { margin-top: 112px; border-top: 1px solid var(--line); }
   .footer .wrap { min-height: 96px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
   .footer-logo svg { width: 68px; height: 20px; }
-  .footer-links { display: flex; align-items: center; gap: 32px; font-size: 15px; color: var(--text-2); }
+  .footer-links { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 32px; font-size: 15px; color: var(--text-2); }
   .footer-links a { color: var(--ink); font-weight: 500; display: inline-flex; align-items: center; gap: 4px; }
   .footer-links a:hover { text-decoration: underline; text-underline-offset: 3px; }
   .footer-links a .i { width: 14px; height: 14px; }

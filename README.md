@@ -6,7 +6,13 @@
 
 Pont envoie des fichiers, des photos et du texte entre vos appareils, directement sur le réseau local, sans Internet et sans serveur extérieur. Le nom est provisoire. L'application est faite pour Régis KIKI.
 
-[Contribuer](CONTRIBUTING.md) · [Code de conduite](CODE_OF_CONDUCT.md) · [Sécurité](SECURITY.md) · [Licence MIT](LICENSE) · [Dépôt](https://github.com/chrisregis100/pont-lan-share) · [Issues](https://github.com/chrisregis100/pont-lan-share/issues/new/choose)
+[Contribuer](CONTRIBUTING.md) · [Code de conduite](CODE_OF_CONDUCT.md) · [Sécurité](SECURITY.md) · [Licence MIT](LICENSE) · [Code signing policy](CODE_SIGNING_POLICY.md) · [Privacy](PRIVACY.md) · [Dépôt](https://github.com/chrisregis100/pont-lan-share) · [Issues](https://github.com/chrisregis100/pont-lan-share/issues/new/choose)
+
+## Code signing policy
+
+Free code signing provided by SignPath.io, certificate by SignPath Foundation.
+
+Signed Windows releases are built from this public repository on official GitHub-hosted runners, from a version tag, and only after the approver has manually approved that release. Who may commit, review, and approve, how the build runs, and the firewall rules added by the NSIS installer are described in [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md). What the program sends over the network is described in [PRIVACY.md](PRIVACY.md).
 
 Le fil de discussion reprend la forme publique du protocole [LocalSend v2](https://github.com/localsend/protocol). Le code de Pont est original et sous licence MIT. L'application LocalSend est sous GPL-3.0 : aucun de ses fichiers n'est copié ici.
 
@@ -139,7 +145,7 @@ Le numéro dans le nom de fichier est la version de `apps/desktop-mobile/src-tau
 | macOS universel (Apple Silicon et Intel) | `Pont_0.1.0_universal.dmg` |
 | Android (arm64-v8a, armeabi-v7a, x86_64) | `Pont_0.1.0_universal.apk` |
 
-Sur Windows, SmartScreen affiche un avertissement : **Informations complémentaires**, puis **Exécuter quand même**. L'installateur NSIS demande l'administrateur pour le pare-feu.
+Sur Windows, SmartScreen affiche un avertissement : **Informations complémentaires**, puis **Exécuter quand même**. L'installateur NSIS demande l'administrateur pour le pare-feu. Le détail (rôles, build, règles retirées à la désinstallation) est dans [Code signing policy](CODE_SIGNING_POLICY.md).
 
 ### macOS
 
@@ -172,7 +178,7 @@ pnpm install
 pnpm --dir apps/landing build
 ```
 
-La sortie est `apps/landing/dist`.
+La sortie est `apps/landing/dist`. Le build y écrit aussi `code-signing-policy/index.html` et `privacy/index.html`. `public/vercel.json` est copié dans `dist` et réécrit `/code-signing-policy` et `/privacy` vers ces fichiers, ce qui couvre `vercel deploy . --prod` lancé dans `dist`. Le `vercel.json` à la racine de `apps/landing` porte les mêmes réécritures quand Vercel build le projet lui-même.
 
 Vercel : **Root Directory** `apps/landing`, framework Vite, commande `pnpm build`, dossier `dist`. Le dépôt est un workspace pnpm : laisser Vercel installer depuis le lockfile de la racine. Copier les installeurs dans `public/downloads/` avant le build, pour qu'ils suivent dans `dist/downloads/`.
 

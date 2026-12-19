@@ -2,5 +2,9 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
   "buildCommand": "pnpm build",
-  "outputDirectory": "dist"
+  "outputDirectory": "dist",
+  "rewrites": [
+    { "source": "/code-signing-policy", "destination": "/code-signing-policy/index.html" },
+    { "source": "/privacy", "destination": "/privacy/index.html" }
+  ]
 }
