@@ -1,0 +1,6 @@
+{
+  "rewrites": [
+    { "source": "/code-signing-policy", "destination": "/code-signing-policy/index.html" },
+    { "source": "/privacy", "destination": "/privacy/index.html" }
+  ]
+}

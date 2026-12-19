@@ -252,6 +252,10 @@ export function App() {
                   <span>{primary.installNote}</span>
                 </p>
               )}
+              <p className="dl-policies">
+                <a href="/code-signing-policy">Code signing policy</a>
+                <a href="/privacy">Privacy</a>
+              </p>
             </div>
             <ul className="platforms" aria-label="Plateformes">
               {PLATFORMS.map((platform) => (
@@ -271,6 +275,8 @@ export function App() {
             <Wordmark />
           </a>
           <div className="footer-links">
+            <a href="/code-signing-policy">Code signing policy</a>
+            <a href="/privacy">Privacy</a>
             <a href={LICENSE_URL} target="_blank" rel="noopener noreferrer">Licence MIT</a>
             <a href={CONTRIBUTING_URL} target="_blank" rel="noopener noreferrer">Contribuer</a>
             <span>Conçu par <a href="https://regiskiki.me" rel="author">Régis KIKI<Glyph id="i-external" /></a></span>
